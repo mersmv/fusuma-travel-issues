@@ -9,8 +9,8 @@ const ejemplo = {
 };
 
 test("acepta una clasificación completa y los extremos de confianza", () => {
-  for (const confianza of [0, 0.9, 1]) {
-    assert.ok(esquema.safeParse({ ...ejemplo, confianza }).success);
+  for (const confianza of [0, 0.42, 0.7499, 0.75, 0.83, 0.9, 1]) {
+    assert.equal(esquema.parse({ ...ejemplo, confianza }).confianza, confianza);
   }
 });
 

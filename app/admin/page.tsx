@@ -13,7 +13,8 @@ import {
   tonoEstado,
   usuarioPorId,
 } from "../../lib/catalogo.ts";
-import { alta, clasificarCinco, importar } from "../../lib/server/acciones.ts";
+import { Lote } from "../../componentes/lote.tsx";
+import { alta, importar } from "../../lib/server/acciones.ts";
 import { leerMesa, type Ticket } from "../../lib/server/mesa.ts";
 import { leerUsuario } from "../../lib/server/sesion.ts";
 
@@ -22,8 +23,6 @@ const porPagina = 8;
 const avisos: Record<string, string> = {
   importados: "Los correos nuevos ya están guardados. Aún no tienen clasificación.",
   "ya-importados": "Esos correos ya estaban importados. No se han duplicado.",
-  lote: "Se han clasificado hasta cinco tickets pendientes.",
-  "nada-pendiente": "No queda ningún ticket sin clasificar.",
   "alta-incompleta": "Para dar de alta un ticket hacen falta remitente, asunto y cuerpo.",
 };
 
@@ -63,11 +62,12 @@ export default async function Admin({
 
   const parametros = await searchParams;
   const vista = ["sin-clasificar", "dudosos"].includes(parametros.vista ?? "") ? parametros.vista! : "todos";
-  const responsable = parametros.responsable ?? "";
-  const categoria = parametros.categoria ?? "";
-  const estado = estados.find(item => item.id === parametros.estado)?.id ?? "";
+  const sinClasificar = vista === "sin-clasificar";
+  const responsable = sinClasificar ? "" : parametros.responsable ?? "";
+  const categoria = sinClasificar ? "" : parametros.categoria ?? "";
+  const estado = sinClasificar ? "" : estados.find(item => item.id === parametros.estado)?.id ?? "";
   const consulta = (parametros.q ?? "").trim().toLowerCase();
-  const orden = parametros.orden === "asc" ? "asc" : "desc";
+  const orden = parametros.orden === "asc" || (!parametros.orden && sinClasificar) ? "asc" : "desc";
   const soloLista = vista === "sin-clasificar" || responsable === "ninguno";
   const modo = soloLista || parametros.modo === "lista" ? "lista" : "tablero";
   const mesa = await leerMesa();
@@ -98,7 +98,7 @@ export default async function Admin({
       categoria: categoria || undefined,
       estado: estado || undefined,
       q: consulta || undefined,
-      orden: orden === "desc" ? undefined : orden,
+      orden,
       modo: modo === "tablero" ? undefined : modo,
       ...cambios,
     };
@@ -113,14 +113,15 @@ export default async function Admin({
   return (
     <Marco usuario={usuario} activo={vista} responsable={responsable} categoria={categoria}>
       <div className="px-4 py-7 lg:px-[3.2%]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <h1 className="flex items-center gap-3 text-[30px] font-bold tracking-[-1.2px]">
             {titulos[vista]}
             <span className="rounded-lg bg-[#efeff7] px-2 py-1 text-[15px] font-semibold text-[#686b86]">
               {ordenados.length}
             </span>
           </h1>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-start gap-2">
+            {sinClasificar && <Lote tickets={visibles.slice(0, 5).map(t => ({id: t.id, nombre: t.externalId ?? t.subject}))} />}
             <form action={importar}>
               <button className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-4 text-sm" type="submit">
                 Importar
@@ -128,7 +129,7 @@ export default async function Admin({
             </form>
             <Link
               href={href({ alta: "1" })}
-              className="inline-flex h-10 items-center rounded-[9px] bg-brand px-4 text-sm font-semibold text-white"
+              className={`inline-flex h-10 items-center rounded-[9px] px-4 text-sm font-semibold ${sinClasificar ? "border border-line bg-white" : "bg-brand text-white"}`}
             >
               + Nuevo ticket
             </Link>
@@ -139,7 +140,7 @@ export default async function Admin({
           <p className="mt-5 rounded-xl bg-[#fff5e7] px-4 py-3 text-sm text-[#864919]">{aviso}</p>
         ) : null}
 
-        <div className="resumen-estados mt-5 grid grid-cols-2 gap-2 xl:grid-cols-4">
+        {!sinClasificar && <div className="resumen-estados mt-5 grid grid-cols-2 gap-2 xl:grid-cols-4">
           {estados.map((item) => {
             const cuenta = clasificados.filter((ticket) => ticket.estado === item.id).length;
             const activo = estado === item.id;
@@ -155,7 +156,7 @@ export default async function Admin({
               </Link>
             );
           })}
-        </div>
+        </div>}
 
         <form className="filtros mt-5 flex flex-wrap items-center gap-2" method="get">
           {vista !== "todos" ? <input type="hidden" name="vista" value={vista} /> : null}
@@ -171,18 +172,19 @@ export default async function Admin({
               className="w-full bg-transparent text-[#282942] outline-none"
             />
           </label>
-          <select name="categoria" defaultValue={categoria} className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-3 text-sm">
+          <input type="hidden" name="orden" value={orden} />
+          {!sinClasificar && <select name="categoria" defaultValue={categoria} className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-3 text-sm">
             <option value="">Categoría</option>
             {categorias.map((item) => (
               <option key={item.id} value={item.id}>
                 {nombreCorto(item.id)}
               </option>
             ))}
-          </select>
+          </select>}
           <button className="h-10 rounded-[9px] border border-[#dfe1ea] px-3 text-sm" type="submit">
-            Filtrar
+            {sinClasificar ? "Buscar" : "Filtrar"}
           </button>
-          <Link href="/admin" className="px-2 text-sm text-mute">
+          <Link href={sinClasificar ? "/admin?vista=sin-clasificar" : "/admin"} className="px-2 text-sm text-mute">
             Limpiar
           </Link>
           {!soloLista && <SelectorVista lista={modo === "lista"} tableroHref={href({ modo: undefined })} listaHref={href({ modo: "lista" })} />}
@@ -197,10 +199,10 @@ export default async function Admin({
 
         {ordenados.length === 0 ? (
           <div className="mt-8 rounded-[13px] border border-line py-12 text-center">
-            <p>No hay tickets con estos filtros.</p>
-            <Link href="/admin" className="mt-4 inline-flex h-10 items-center rounded-[9px] bg-brand px-4 text-sm text-white">
+            <p>{sinClasificar && !consulta ? "Todos los tickets están clasificados." : "No hay tickets con estos filtros."}</p>
+            {(!sinClasificar || consulta) && <Link href={sinClasificar ? "/admin?vista=sin-clasificar" : "/admin"} className="mt-4 inline-flex h-10 items-center rounded-[9px] bg-brand px-4 text-sm text-white">
               Limpiar filtros
-            </Link>
+            </Link>}
           </div>
         ) : modo === "tablero" ? (
           <div className="mt-4">
@@ -208,12 +210,14 @@ export default async function Admin({
           </div>
         ) : (
           <div className="mt-4 overflow-hidden rounded-[13px] border border-line bg-white">
-            <div className="hidden h-11 grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] items-center gap-3 bg-[#f8f9fc] px-5 text-xs font-medium text-[#71778e] md:grid">
+            <div className={sinClasificar ? "hidden h-11 items-center justify-between bg-[#f8f9fc] px-5 text-xs font-medium text-mute md:flex" : "hidden h-11 grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] items-center gap-3 bg-[#f8f9fc] px-5 text-xs font-medium text-[#71778e] md:grid"}>
               <span>Asunto y remitente</span>
+              {!sinClasificar && <>
               <span>Categoría</span>
               <span>Responsable</span>
               <span>Estado</span>
-              <Link href={href({ orden: orden === "asc" ? undefined : "asc" })}>Fecha</Link>
+              </>}
+              <Link href={href({ orden: orden === "asc" ? "desc" : "asc" })}>Fecha {orden === "asc" ? "↑" : "↓"}</Link>
             </div>
             <ul>
               {visibles.map((ticket) => {
@@ -222,7 +226,7 @@ export default async function Admin({
                   <li key={ticket.id} className="border-t border-line">
                     <Link
                       href={`/tickets/${ticket.id}`}
-                      className="grid gap-2 px-4 py-4 hover:bg-[#f4f3ff] md:h-[71px] md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] md:items-center md:px-5"
+                      className={sinClasificar ? "flex items-center justify-between gap-3 px-5 py-4 hover:bg-pale" : "grid gap-2 px-4 py-4 hover:bg-[#f4f3ff] md:h-[71px] md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] md:items-center md:px-5"}
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{ticket.subject}</span>
@@ -230,6 +234,7 @@ export default async function Admin({
                           {ticket.externalId ?? "Alta manual"} · {ticket.fromName}
                         </span>
                       </span>
+                      {sinClasificar ? (ticket.errorClasificacion && <span className="text-xs text-amber-900">{ticket.errorClasificacion}</span>) : <>
                       <span className={`text-[12.5px] ${ticket.categoriaId ? "text-ink" : "text-[#b15b1b]"}`}>
                         {nombreCorto(ticket.categoriaId)}
                       </span>
@@ -244,7 +249,8 @@ export default async function Admin({
                       <span className={`w-fit rounded-md px-2 py-1 text-xs font-semibold ${ticket.categoriaId ? tonoEstado[ticket.estado] : "bg-[#fff1dc] text-[#b15b1b]"}`}>
                         {ticket.categoriaId ? nombreEstado(ticket.estado) : "Sin clasificar"}
                       </span>
-                      <span className="text-right text-xs text-[#72788e]">
+                      </>}
+                      <span className="shrink-0 text-right text-xs text-mute">
                         {dia(ticket.receivedAt)}
                         <br />
                         {hora(ticket.receivedAt)}
@@ -254,7 +260,7 @@ export default async function Admin({
                 );
               })}
             </ul>
-            <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-mute">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-mute">
               <span>
                 {(pagina - 1) * porPagina + 1}–{Math.min(pagina * porPagina, ordenados.length)} de {ordenados.length}
               </span>
@@ -274,13 +280,7 @@ export default async function Admin({
           </div>
         )}
 
-        {vista === "sin-clasificar" && ordenados.length > 0 ? (
-          <form action={clasificarCinco} className="mt-4">
-            <button className="h-10 rounded-[9px] bg-brand px-4 text-sm font-semibold text-white" type="submit">
-              Clasificar cinco pendientes
-            </button>
-          </form>
-        ) : null}
+
       </div>
 
       {parametros.alta ? (

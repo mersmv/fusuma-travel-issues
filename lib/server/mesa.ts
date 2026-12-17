@@ -100,22 +100,18 @@ async function actualizar(id: string, cambios: Record<string, unknown>) {
 export async function guardarClasificacion(
   id: string, resultado: { categoria: string; confianza: number; motivo: string } | null,
   error: string | null,
+  soloPendiente = false,
 ) {
   const categoria = resultado && categoriaPorNombre(resultado.categoria);
-  if (!categoria || !resultado) {
-    return actualizar(id, { error_clasificacion: error ?? "Categoría desconocida" });
-  }
-  return actualizar(id, {
+  const cambios = categoria && resultado ? {
     categoria_id: categoria.id, categoria_sugerida_id: categoria.id,
     confianza: resultado.confianza, motivo: resultado.motivo, error_clasificacion: null,
-  });
-}
+  } : { error_clasificacion: error ?? "Categoría desconocida" };
 
-export async function pendientes(limite: number) {
+  if (!soloPendiente) return actualizar(id, cambios);
+  // No sobrescribir una asignación hecha mientras respondía el modelo.
   const db = await sesion();
-  const { data } = await db.from("tickets").select("id").is("categoria_id", null)
-    .order("received_at").limit(limite).throwOnError();
-  return data;
+  await db.from("tickets").update(cambios).eq("id", id).is("categoria_id", null).throwOnError();
 }
 
 export async function cambiarEstado(id: string, estado: Estado, anterior: Estado) {

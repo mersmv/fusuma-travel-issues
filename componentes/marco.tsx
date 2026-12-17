@@ -172,7 +172,7 @@ export const Marco = async ({
 
 const consultaPersona = (persona: string, activo: string | undefined, categoria: string) => {
   const parametros = new URLSearchParams();
-  if (activo && activo !== "todos") parametros.set("vista", activo);
+  if (activo && activo !== "todos" && activo !== "sin-clasificar") parametros.set("vista", activo);
   parametros.set("responsable", persona);
   if (categoria) parametros.set("categoria", categoria);
   return `/admin?${parametros.toString()}`;

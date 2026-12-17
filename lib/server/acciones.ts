@@ -11,7 +11,6 @@ import {
   crearManual,
   guardarClasificacion,
   importarCorreos,
-  pendientes,
   ticketPorId,
 } from "./mesa.ts";
 import { borrarUsuario, iniciarSesion, leerUsuario } from "./sesion.ts";
@@ -43,20 +42,20 @@ const mensajeDeFallo = (error: unknown) => {
   return "La llamada al modelo ha fallado.";
 };
 
-const clasificarUno = async (ticketId: string) => {
+const clasificarUno = async (ticketId: string, soloPendiente = false) => {
   const ticket = await ticketPorId(ticketId);
-  if (!ticket) return;
+  if (!ticket || (soloPendiente && ticket.categoriaId)) return;
   if (!process.env.AI_GATEWAY_API_KEY?.trim()) {
-    await guardarClasificacion(ticketId, null, "Falta la clave de AI Gateway en el servidor.");
+    await guardarClasificacion(ticketId, null, "Falta la clave de AI Gateway en el servidor.", soloPendiente);
     return;
   }
 
   const respuesta = await clasificar(ticket).catch(error => ({ error: mensajeDeFallo(error) }));
   if ("error" in respuesta) {
-    await guardarClasificacion(ticketId, null, respuesta.error);
+    await guardarClasificacion(ticketId, null, respuesta.error, soloPendiente);
     return;
   }
-  await guardarClasificacion(ticketId, respuesta.resultado, null);
+  await guardarClasificacion(ticketId, respuesta.resultado, null, soloPendiente);
 };
 
 export const entrar = async (formData: FormData) => {
@@ -87,15 +86,14 @@ export const clasificarTicket = async (formData: FormData) => {
   redirect(`/tickets/${ticketId}`);
 };
 
-export const clasificarCinco = async () => {
+export async function clasificarPendiente(id: string) {
   await exigirAdministracion();
-  const lote = await pendientes(5);
-  for (const ticket of lote) {
-    await clasificarUno(ticket.id);
-  }
-  refrescar();
-  redirect(lote.length === 0 ? "/admin?aviso=nada-pendiente" : "/admin?aviso=lote");
-};
+  if (typeof id !== "string") throw new Error("Identificador incorrecto");
+  await clasificarUno(id, true);
+  const ticket = await ticketPorId(id);
+  if (!ticket) return { responsable: null, error: "Ticket no disponible." };
+  return { responsable: ticket.responsableId, error: ticket.errorClasificacion };
+}
 
 export async function moverEnTablero(ticketId: string, destino: string, anterior?: string) {
   const usuario = await exigir();
