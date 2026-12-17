@@ -13,6 +13,7 @@ try {
     assert.equal(res.headers.get("location"),"/");
     console.log(ruta, "sin sesión OK");
   }
+  assert.equal((await pedir("/avisos")).status, 401);
   const html = await (await pedir("/")).text();
   const action = html.match(/name="(\$ACTION_ID_[^"]+)"/)?.[1];
   assert.ok(action, "No se encontró el formulario de acceso");
@@ -23,6 +24,18 @@ try {
     const destino=codigo==="mercedes"?"/admin":"/tablero";
     assert.equal(res.headers.get("location"),destino);
     const cookie=res.headers.getSetCookie().map(c=>c.split(";")[0]).join("; ");
+    const avisos = await fetch(base + "/avisos", { headers: { cookie }, signal: AbortSignal.timeout(15000) });
+    assert.equal(avisos.status, 200);
+    assert.match(avisos.headers.get("content-type") ?? "", /text\/event-stream/);
+    const lector = avisos.body!.pipeThrough(new TextDecoderStream()).getReader();
+    try {
+      let contenido = "";
+      while (!contenido.includes("data: conectado")) {
+        const { done, value } = await lector.read();
+        assert.ok(!done, "Canal privado desconectado antes de suscribirse");
+        contenido += value;
+      }
+    } finally { await lector.cancel(); }
     const pagina = await pedir(destino,cookie);
     assert.equal(pagina.status,200);
     const contenido = await pagina.text();

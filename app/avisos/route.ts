@@ -14,7 +14,8 @@ export async function GET(request: Request) {
 
   const canal = db.channel(`mesa:${user.id}`, { config: { private: true } });
   const encoder = new TextEncoder();
-  let cerrar: () => void;
+  let cerrar: (cancelado?: boolean) => void;
+  const alDesconectar = () => cerrar();
   const stream = new ReadableStream<Uint8Array>({
     start(control) {
       let cerrado = false;
@@ -24,17 +25,17 @@ export async function GET(request: Request) {
       const pulso = setInterval(() => enviar(": pulso"), 20_000);
       // Renovar la sesión antes del límite de ejecución del servidor.
       const limite = setTimeout(() => cerrar(), 240_000);
-      cerrar = () => {
+      cerrar = (cancelado = false) => {
         if (cerrado) return;
         cerrado = true;
         clearInterval(pulso);
         clearTimeout(limite);
-        request.signal.removeEventListener("abort", cerrar);
-        control.close();
+        request.signal.removeEventListener("abort", alDesconectar);
+        if (!cancelado) control.close();
         void db.removeChannel(canal).finally(() => db.realtime.disconnect());
       };
       if (request.signal.aborted) return cerrar();
-      request.signal.addEventListener("abort", cerrar, { once: true });
+      request.signal.addEventListener("abort", alDesconectar, { once: true });
       enviar("retry: 3000");
       canal.on("broadcast", { event: "actualizar" }, () => enviar("data: cambio"))
         .subscribe(estado => {
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
           else cerrar();
         });
     },
-    cancel() { cerrar(); },
+    cancel() { cerrar(true); },
   });
   return new Response(stream, {
     headers: {
