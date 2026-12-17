@@ -35,6 +35,12 @@ Volver a clasificar podía deshacer mi corrección y borrar la propuesta que que
 
 La [evaluación](lib/evaluacion.ts) compara esa propuesta con la categoría vigente y separa altas manuales y correos importados. Solo cuenta aciertos y correcciones en tickets revisados con propuesta. Esa muestra concentra casos difíciles, así que no permite estimar la precisión global.
 
+### Uso de asistentes de IA
+
+Organicé el proyecto por fases y decidí qué probar y qué cambiar en cada una. Usé **Cursor** como asistente de código en el editor. Con **Codex** abordé tareas que requerían trabajar entre el código, la terminal y los servicios del proyecto, como revisar las migraciones de Supabase, medir los tiempos de carga y desplegar en Vercel. También me apoyé en Codex para preparar pruebas y redactar este README.
+
+Combiné pruebas manuales y automáticas. Yo creé un ticket desde administración, revisé correos ambiguos y probé qué ocurría al confirmar o corregir una categoría. A Codex le pedí que comprobara el acceso con las cinco cuentas y que verificara en Supabase que un responsable podía mover sus propios tickets, pero no los de otro equipo.
+
 ### Cómo diseñé la mesa de soporte
 
 Dirigí el diseño desde el primer prompt. Al probar la primera versión, me costaba distinguir las zonas de trabajo porque casi todo era blanco. Pedí más contraste y una forma clara de reconocer qué se podía pulsar. Usé la skill [unslop-ui](https://github.com/felipebasurto/unslop-ui) para revisar la interfaz y fui ajustando el resultado al probarlo con los correos de la demo.
@@ -108,12 +114,6 @@ Las dos últimas pruebas requieren Supabase y un archivo local `.env.cuentas.loc
 Para correos con varias peticiones o dos equipos igualmente plausibles, usaría [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/overview) como segunda opinión. Mantendría Gemini para el flujo habitual. Antes de automatizar esa segunda consulta, compararía ambos modelos con los mismos correos etiquetados por personas y mediría cuántos errores evita, cuánto tarda y cuánto cuesta. Si discrepan, dejaría la decisión en manos de administración.
 
 La demo trabaja con el lote proporcionado y altas manuales. Quedan fuera la conexión a un buzón real y el envío de respuestas.
-
-## Uso de asistentes de IA
-
-Organicé el proyecto por fases y decidí qué probar y qué cambiar en cada una. Usé **Cursor** como asistente de código en el editor. Con **Codex** abordé tareas que requerían trabajar entre el código, la terminal y los servicios del proyecto, como revisar las migraciones de Supabase, medir los tiempos de carga y desplegar en Vercel. También me apoyé en Codex para preparar pruebas y redactar este README.
-
-Combiné pruebas manuales y automáticas. Yo creé un ticket desde administración, revisé correos ambiguos y probé qué ocurría al confirmar o corregir una categoría. A Codex le pedí que comprobara el acceso con las cinco cuentas y que verificara en Supabase que un responsable podía mover sus propios tickets, pero no los de otro equipo.
 
 ## Configurar Supabase desde cero
 
