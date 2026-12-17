@@ -2,25 +2,7 @@
 
 **[Abrir la demo en Vercel](https://fusuma-travel-issues.vercel.app)** · [Cuentas](#cuentas-de-demostración) · [Decisiones](#cómo-llegué-a-esta-solución) · [Instalación](#arranque-local) · [Pruebas](#verificación)
 
-Nomadia gestiona los 50 correos de la prueba y las altas manuales. Gemini propone una categoría, Supabase determina el responsable y administración puede corregir el reparto.
-
-## Un caso para probar la demo
-
-Entra con Mercedes, busca **`MAIL-037`** y pulsa **Enter**. El hotel pide cobrar otra vez una habitación ya pagada. Gemini propuso **Facturación y pagos**. Al leer que los viajeros estaban esperando en recepción, cambié el ticket de Marc a Irene, de **Incidencias en destino**. Lo primero era llamar al hotel.
-
-En el detalle puedes comparar el correo, el resumen, la propuesta inicial y el historial. En **Evaluación de la IA** verás cómo cuenta esa corrección. Para probar Realtime, entra con Irene en una ventana privada, mueve una tarjeta y comprueba el cambio en la sesión de Mercedes.
-
-## Cuentas de demostración
-
-Estas cuentas son exclusivas de la demostración. Comparten los mismos datos de prueba. Los cambios se guardan en Supabase y las consultas a Gemini consumen cuota.
-
-| Persona | Correo | Contraseña | Acceso inicial |
-| --- | --- | --- | --- |
-| Mercedes Sierra | mercedes@nomadia.example.com | `7ae078c8-fc39-49f6-abb2-8a5353850ee7` | Administración |
-| Lucía Ferrer | lucia@nomadia.example.com | `38e947d1-7e05-46e6-a3cf-2e6e782700ce` | Reservas y modificaciones |
-| Marc Oliver | marc@nomadia.example.com | `5ecbe0f3-e1ba-44b8-93c4-e0e72b2a9bf9` | Facturación y pagos |
-| Irene Salas | irene@nomadia.example.com | `271fb666-34ca-4067-97b8-b229a8fd2ee4` | Incidencias en destino |
-| Dani Pons | dani@nomadia.example.com | `2a31d99b-b938-4410-84ee-5598aaa648ca` | Acceso y soporte técnico |
+Para construir la mesa de soporte de Nomadia, empecé por separar dos decisiones. La primera era entender qué necesitaba cada cliente. La segunda era decidir a quién le tocaba atenderlo. Usé Gemini para proponer una categoría y guardé en Supabase la relación entre cada categoría y su responsable. Así, si cambia el equipo, puedo actualizar el reparto sin volver a procesar los correos.
 
 ## Cómo llegué a esta solución
 
@@ -45,7 +27,9 @@ Las categorías parecían razonables, pero la misma puntuación en los seis prim
 
 Por eso incluí el límite exacto. Con una confianza **igual o inferior al 75 %**, el ticket llega al responsable y también aparece en **Por revisar**. Así la revisión puede hacerse mientras el equipo atiende al cliente. Es un umbral provisional. Un 0,90 no garantiza un 90 % de aciertos.
 
-### Qué aprendí al corregir MAIL-037
+### Por qué guardo la primera propuesta de la IA
+
+En el correo **`MAIL-037`**, un hotel pedía cobrar otra vez una habitación ya pagada. Gemini propuso **Facturación y pagos**. Al leer que los viajeros estaban esperando en recepción, cambié el ticket de Marc a Irene, de **Incidencias en destino**. Lo primero era llamar al hotel.
 
 Volver a clasificar podía deshacer mi corrección y borrar la propuesta que quería evaluar. Ahora **Pedir segunda opinión** muestra una recomendación temporal. Confirmar o corregir cierra la revisión y conserva la primera propuesta.
 
@@ -69,9 +53,6 @@ Al probar la navegación detecté que Vercel ejecutaba las consultas en Virginia
 
 ## Cómo se protege y actualiza la mesa
 
-<details>
-<summary>Permisos, historial, consultas, tiempo real y límites de consumo</summary>
-
 - **Identidad.** Supabase Auth mantiene la sesión en cookies HttpOnly. Las acciones de servidor verifican al usuario. Las políticas de acceso por fila (RLS) y los triggers de Postgres limitan las operaciones incluso al consultar la base directamente.
 - **Reparto.** `profiles` guarda la identidad y el rol. El responsable se obtiene de `categories.responsable_id`. Así, cambiar una categoría de manos transfiere todos sus tickets, incluidos los resueltos, sin duplicar la asignación en cada fila. Un responsable puede tener varias categorías o ninguna.
 - **Trazabilidad.** `tickets` conserva la propuesta inicial y la decisión vigente. Los triggers guardan autor, fecha y cambio en `ticket_events`. Los responsables solo pueden mover tickets de sus categorías. Administración también importa, crea, revisa y reasigna. Ningún rol de la aplicación puede borrar tickets.
@@ -80,7 +61,19 @@ Al probar la navegación detecté que Vercel ejecutaba las consultas en Virginia
 - **Edición simultánea.** Al guardar un estado o una categoría se compara `updated_at` con la versión que se mostró al usuario. Si cambió, se descarta la escritura y se pide revisar la versión vigente.
 - **Tiempo real.** Supabase Realtime Broadcast envía avisos privados a administración y a los responsables afectados. La [ruta de avisos](app/avisos/route.ts) transmite señales al navegador mediante Server-Sent Events. React agrupa avisos durante 300 ms, conserva los filtros y aplaza las actualizaciones de pestañas ocultas. Si se pierde la conexión, la pestaña visible consulta cada 30 segundos mientras intenta reconectar.
 
-</details>
+## Cuentas de demostración
+
+Estas cuentas son exclusivas de la demostración. Comparten los mismos datos de prueba. Los cambios se guardan en Supabase y las consultas a Gemini consumen cuota.
+
+| Persona | Correo | Contraseña | Acceso inicial |
+| --- | --- | --- | --- |
+| Mercedes Sierra | mercedes@nomadia.example.com | `7ae078c8-fc39-49f6-abb2-8a5353850ee7` | Administración |
+| Lucía Ferrer | lucia@nomadia.example.com | `38e947d1-7e05-46e6-a3cf-2e6e782700ce` | Reservas y modificaciones |
+| Marc Oliver | marc@nomadia.example.com | `5ecbe0f3-e1ba-44b8-93c4-e0e72b2a9bf9` | Facturación y pagos |
+| Irene Salas | irene@nomadia.example.com | `271fb666-34ca-4067-97b8-b229a8fd2ee4` | Incidencias en destino |
+| Dani Pons | dani@nomadia.example.com | `2a31d99b-b938-4410-84ee-5598aaa648ca` | Acceso y soporte técnico |
+
+Para comprobar la actualización en tiempo real, abre una sesión con Mercedes y otra con Irene en una ventana privada. Mueve una tarjeta en el tablero de Irene y comprueba el cambio en la sesión de Mercedes.
 
 ## Arranque local
 
@@ -96,10 +89,33 @@ Probado con Node.js 24 y npm 11. Desde la raíz del repositorio ejecuta `npm ci`
 
 Con Supabase configurado, ejecuta `npm run dev` y abre [localhost:3000](http://localhost:3000). Para probar la compilación de producción, usa `npm run build` y después `npm start`. Sin la clave de IA puedes consultar y mover tickets existentes. La aplicación usa la sesión de cada usuario y prescinde de la clave de servicio.
 
-<details>
-<summary>Recrear el esquema, las cinco cuentas y el lote de 50 correos en otro proyecto</summary>
+Si partes de una base de datos vacía, consulta [cómo configurar Supabase](#configurar-supabase-desde-cero).
 
-La demo ya está inicializada. Para reproducirla en otro proyecto de Supabase, sigue estos pasos.
+## Verificación
+
+| Comando | Cobertura |
+| --- | --- |
+| `npm test` | Esquema, asignación, umbral, evaluación, validaciones y reintentos sin llamadas al modelo |
+| `npm run typecheck` | Comprobación estricta de TypeScript |
+| `npm run build` | Compilación de producción |
+| `npm run test:auth` | Acceso de las cinco cuentas, visibilidad, contadores y permisos de IA |
+| `npm run test:rutas` | Inicio de sesión, rutas protegidas, detalle y conexión al canal privado |
+
+Las dos últimas pruebas requieren Supabase y un archivo local `.env.cuentas.local` con un array JSON de cinco objetos, cada uno con `codigo`, `email` y `password`. El código es la parte del correo anterior a la arroba. Para probar las rutas, compila primero, importa al menos un ticket y deja libre el puerto 3347. Las pruebas de integración inician sesiones reales.
+
+## Qué probaría con más tiempo
+
+Para correos con varias peticiones o dos equipos igualmente plausibles, usaría [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/overview) como segunda opinión. Mantendría Gemini para el flujo habitual. Antes de automatizar esa segunda consulta, compararía ambos modelos con los mismos correos etiquetados por personas y mediría cuántos errores evita, cuánto tarda y cuánto cuesta. Si discrepan, dejaría la decisión en manos de administración.
+
+La demo trabaja con el lote proporcionado y altas manuales. Quedan fuera la conexión a un buzón real y el envío de respuestas.
+
+## Uso de asistentes de IA
+
+Gestioné el proyecto por fases. Definí las prioridades, probé los flujos con las cuentas de demostración y decidí qué cambios incorporar a partir de los resultados. Me apoyé en asistentes de IA para analizar el enunciado, generar y revisar código React y SQL, integrar Gemini y Supabase, preparar pruebas y redactar este README.
+
+## Configurar Supabase desde cero
+
+Sigue estos pasos solo si quieres montar tu propia copia de la demo en un proyecto vacío.
 
 1. Ejecuta los nueve archivos de [supabase/migrations](supabase/migrations) en orden de nombre, una sola vez. Incluyen el esquema, permisos, historial, avisos privados, control de solicitudes de IA y consultas del tablero.
 2. Crea y confirma en Supabase Auth las cinco cuentas de la tabla anterior con contraseñas propias. Completa estas altas después de todas las migraciones, que incluyen un cambio histórico de identificador de administración.
@@ -140,27 +156,3 @@ commit;
 5. En **Sin clasificar**, procesa los pendientes en lotes de hasta cinco. Comprueba las categorías y revisa los casos dudosos. Una ejecución nueva puede producir propuestas distintas de las de la demo.
 
 Para completar resúmenes de instalaciones anteriores, ejecuta `node --env-file=.env.local --experimental-strip-types scripts/resumir.mts` con las cuentas locales. El [script](scripts/resumir.mts) procesa hasta seis tickets por lote y solo rellena resúmenes ausentes.
-
-</details>
-
-## Verificación
-
-| Comando | Cobertura |
-| --- | --- |
-| `npm test` | Esquema, asignación, umbral, evaluación, validaciones y reintentos sin llamadas al modelo |
-| `npm run typecheck` | Comprobación estricta de TypeScript |
-| `npm run build` | Compilación de producción |
-| `npm run test:auth` | Acceso de las cinco cuentas, visibilidad, contadores y permisos de IA |
-| `npm run test:rutas` | Inicio de sesión, rutas protegidas, detalle y conexión al canal privado |
-
-Las dos últimas pruebas requieren Supabase y un archivo local `.env.cuentas.local` con un array JSON de cinco objetos, cada uno con `codigo`, `email` y `password`. El código es la parte del correo anterior a la arroba. Para probar las rutas, compila primero, importa al menos un ticket y deja libre el puerto 3347. Las pruebas de integración inician sesiones reales.
-
-## Qué probaría con más tiempo
-
-Para correos con varias peticiones o dos equipos igualmente plausibles, usaría [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/overview) como segunda opinión. Mantendría Gemini para el flujo habitual. Antes de automatizar esa segunda consulta, compararía ambos modelos con los mismos correos etiquetados por personas y mediría cuántos errores evita, cuánto tarda y cuánto cuesta. Si discrepan, dejaría la decisión en manos de administración.
-
-La demo trabaja con el lote proporcionado y altas manuales. Quedan fuera la conexión a un buzón real y el envío de respuestas.
-
-## Uso de asistentes de IA
-
-Gestioné el proyecto por fases. Definí las prioridades, probé los flujos con las cuentas de demostración y decidí qué cambios incorporar a partir de los resultados. Me apoyé en asistentes de IA para analizar el enunciado, generar y revisar código React y SQL, integrar Gemini y Supabase, preparar pruebas y redactar este README.
