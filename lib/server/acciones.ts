@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import correos from "../../emails.json" with { type: "json" };
 import { estados } from "../catalogo.ts";
+import { altaManual, conReintento, modoIA } from "./control-ia.mts";
 import { clasificar } from "./clasificar.mts";
 import {
   cambiarEstado,
@@ -66,21 +67,33 @@ const mensajeDeFallo = (error: unknown) => {
   return "La llamada al modelo ha fallado.";
 };
 
-const clasificarUno = async (ticketId: string, soloPendiente = false) => {
+const cambio = "El ticket ha cambiado. Recarga para ver su clasificación actual.";
+async function clasificarUno(ticketId: string, version?: string, confirmado = false) {
   const ticket = await ticketPorId(ticketId);
-  if (!ticket || (soloPendiente && ticket.categoriaId)) return;
-  if (!process.env.AI_GATEWAY_API_KEY?.trim()) {
-    await guardarClasificacion(ticketId, null, "Falta la clave de AI Gateway en el servidor.", soloPendiente);
-    return;
-  }
+  if (!ticket) return "Ticket no disponible.";
+  const modo = modoIA(ticket, version, confirmado);
+  if (modo === "cambio") return cambio;
+  const fallo = async (mensaje: string) => {
+    if (modo === "asignar" && !await guardarClasificacion(ticket, null, mensaje)) return cambio;
+    return mensaje;
+  };
+  if (!process.env.AI_GATEWAY_API_KEY?.trim()) return fallo("Falta la clave de AI Gateway.");
+  const db = await sesion();
+  const { data, error } = await db.rpc("reservar_ia", { p_ticket: ticket.id, p_version: ticket.version });
+  if (error) return "No se pudo comprobar la cuota. Inténtalo más tarde.";
+  if (data === "limite") return "Límite de IA alcanzado. Espera un minuto.";
+  if (data === "duplicado") return "Solicitud reciente. Espera 75 segundos antes de repetirla.";
+  if (data !== "ok") return cambio;
 
-  const respuesta = await clasificar(ticket).catch(error => ({ error: mensajeDeFallo(error) }));
-  if ("error" in respuesta) {
-    await guardarClasificacion(ticketId, null, respuesta.error, soloPendiente);
-    return;
+  const respuesta = await conReintento(() => clasificar(ticket)).catch(error => ({ error: mensajeDeFallo(error) }));
+  if ("error" in respuesta) return fallo(respuesta.error);
+  const propuesta = respuesta.resultado;
+  if (modo === "consulta") {
+    if ((await ticketPorId(ticket.id))?.version !== ticket.version) return cambio;
+    return `Segunda opinión de Gemini · ${propuesta.categoria} (${Math.round(propuesta.confianza * 100)} %). ${propuesta.motivo} La asignación se mantiene.`;
   }
-  await guardarClasificacion(ticketId, respuesta.resultado, null, soloPendiente);
-};
+  return await guardarClasificacion(ticket, propuesta, null) ? "" : cambio;
+}
 
 export const entrar = async (formData: FormData) => {
   const email = String(formData.get("email") ?? "").trim();
@@ -102,24 +115,29 @@ export const importar = async () => {
   redirect(anadidos === 0 ? "/admin?aviso=ya-importados" : "/admin?aviso=importados");
 };
 
-export const clasificarTicket = async (formData: FormData) => {
+export async function clasificarTicket(_prev: string, formData: FormData) {
   await exigirAdministracion();
-  const ticketId = String(formData.get("ticketId") ?? "");
-  await clasificarUno(ticketId);
-  refrescar(ticketId);
-  redirect(`/tickets/${ticketId}`);
-};
+  const id = String(formData.get("ticketId") ?? "");
+  const version = String(formData.get("version") ?? "");
+  const mensaje = await clasificarUno(id, version, formData.get("confirmar") === "on");
+  if (!mensaje) refrescar(id);
+  return mensaje;
+}
 
 export async function clasificarPendiente(id: string) {
   await exigirAdministracion();
   if (typeof id !== "string") throw new Error("Identificador incorrecto");
-  await clasificarUno(id, true);
+  const aviso = await clasificarUno(id);
   const ticket = await ticketPorId(id);
   if (!ticket) return { responsable: null, error: "Ticket no disponible." };
-  return { responsable: ticket.responsable?.nombre ?? null, error: ticket.errorClasificacion };
+  return {
+    responsable: ticket.responsable?.nombre ?? null,
+    error: aviso || ticket.errorClasificacion,
+    pausar: /^(Límite de IA|Hay demasiadas llamadas|No se pudo comprobar|Falta la clave|AI Gateway)/.test(aviso),
+  };
 }
 
-export async function moverEnTablero(ticketId: string, destino: string, anterior?: string) {
+export async function moverEnTablero(ticketId: string, destino: string, version: string) {
   const usuario = await exigir();
   const estado = estados.find(item => item.id === destino)?.id;
   if (!estado || typeof ticketId !== "string") return false;
@@ -127,17 +145,16 @@ export async function moverEnTablero(ticketId: string, destino: string, anterior
   if (!ticket) return false;
   const esSuyo = ticket.responsableUuid === usuario.uuid;
   if (usuario.rol !== "administrador" && !esSuyo) return false;
-  const guardado = estado === ticket.estado ||
-    ((anterior === undefined || anterior === ticket.estado) &&
-      await cambiarEstado(ticketId, estado, ticket.estado));
+  const guardado = version === ticket.version &&
+    (estado === ticket.estado || await cambiarEstado(ticketId, estado, version));
   refrescar(ticketId);
   return guardado;
 }
 
 export const mover = async (formData: FormData) => {
   const ticketId = String(formData.get("ticketId") ?? "");
-  const guardado = await moverEnTablero(ticketId, String(formData.get("estado") ?? ""));
-  if (!guardado) redirect("/tablero");
+  const guardado = await moverEnTablero(ticketId, String(formData.get("estado") ?? ""), String(formData.get("version") ?? ""));
+  if (!guardado) redirect(`/tickets/${encodeURIComponent(ticketId)}?conflicto=1`);
   redirect(`/tickets/${ticketId}`);
 };
 
@@ -147,8 +164,8 @@ export const corregir = async (_mensaje: string, formData: FormData) => {
   const categoriaId = String(formData.get("categoriaId") ?? "");
   const anterior = String(formData.get("anterior") ?? "");
   try {
-    const guardado = await corregirCategoria(ticketId, categoriaId, anterior);
-    if (!guardado) return "La categoría ha cambiado o ya está confirmada. Recarga el ticket.";
+    const guardado = await corregirCategoria(ticketId, categoriaId, anterior, String(formData.get("version") ?? ""));
+    if (!guardado) return "El ticket ha cambiado o ya está confirmado. Recarga el ticket.";
   } catch {
     return "No se pudo guardar la categoría. Vuelve a intentarlo.";
   }
@@ -158,13 +175,10 @@ export const corregir = async (_mensaje: string, formData: FormData) => {
 
 export const alta = async (formData: FormData) => {
   await exigirAdministracion();
-  const fromName = String(formData.get("fromName") ?? "").trim();
-  const fromEmail = String(formData.get("fromEmail") ?? "").trim();
-  const subject = String(formData.get("subject") ?? "").trim();
-  const body = String(formData.get("body") ?? "").trim();
-  if (!fromName || !fromEmail || !subject || !body) redirect("/admin?aviso=alta-incompleta");
-  const ticket = await crearManual({ fromName, fromEmail, subject, body });
-  await clasificarUno(ticket.id);
+  const entrada = altaManual.safeParse(Object.fromEntries(formData));
+  if (!entrada.success) redirect("/admin?aviso=alta-incompleta");
+  const ticket = await crearManual(entrada.data);
+  const aviso = await clasificarUno(ticket.id);
   refrescar(ticket.id);
-  redirect(`/tickets/${ticket.id}`);
+  redirect(`/tickets/${ticket.id}${aviso ? "?pendiente=1" : ""}`);
 };

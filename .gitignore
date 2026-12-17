@@ -8,3 +8,9 @@ next-env.d.ts
 *.tsbuildinfo
 .DS_Store
 supabase/.temp/
+supabase/.branches/
+coverage/
+*.log
+*.pem
+Accesos-Nomadia.txt
+README.privado.md

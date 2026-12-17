@@ -1,9 +1,9 @@
-import Link from "next/link";
+import Link from "../../../componentes/enlace.tsx";
 import { redirect } from "next/navigation";
 import { Marco } from "../../../componentes/marco.tsx";
 import { categoriaPorId } from "../../../lib/catalogo.ts";
 import { evaluar } from "../../../lib/evaluacion.ts";
-import { leerMesa } from "../../../lib/server/mesa.ts";
+import { leerEvaluacion } from "../../../lib/server/mesa.ts";
 import { leerUsuario } from "../../../lib/server/sesion.ts";
 
 const filtros = [
@@ -22,7 +22,7 @@ export default async function Evaluacion({ searchParams }: {
 
   const { origen } = await searchParams;
   const filtro = origen === "correo" || origen === "manual" ? origen : "todos";
-  const { tickets } = await leerMesa();
+  const tickets = await leerEvaluacion();
   const seleccion = tickets.filter(t => filtro === "todos" || t.origen === filtro);
   const { total, media, revisadas, confirmadas, corregidas, distribucion } = evaluar(seleccion);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./enlace.tsx";
 import { useOptimistic, useState, useTransition } from "react";
 import {
   DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable,
@@ -11,8 +11,10 @@ import { moverEnTablero } from "../lib/server/acciones.ts";
 
 type Tarjeta = {
   id: string;
+  version: string;
   estado: Estado;
   asunto: string;
+  resumen: string | null;
   remitente: string;
   fecha: string;
   categoria: string | null;
@@ -24,6 +26,11 @@ function Resumen({ tarjeta }: { tarjeta: Tarjeta }) {
   return (
     <>
       <span className="block text-sm font-semibold leading-snug">{tarjeta.asunto}</span>
+      {tarjeta.resumen && (
+        <span className="mt-1 line-clamp-2 text-[13px] leading-5 text-mute" title={tarjeta.resumen}>
+          <span className="sr-only">Resumen de IA. </span>{tarjeta.resumen}
+        </span>
+      )}
       <span className="mt-2 block text-xs text-mute">{tarjeta.remitente}</span>
       <span className="block text-xs text-mute">{tarjeta.fecha}</span>
       <span className="mt-2 block text-xs text-brand">{categoriaPorId(tarjeta.categoria ?? "")?.nombre}</span>
@@ -92,7 +99,7 @@ export function TableroInteractivo({ tarjetas }: { tarjetas: Tarjeta[] }) {
     iniciar(async () => {
       anticipar({ ...tarjeta, estado: destino });
       try {
-        const ok = await moverEnTablero(tarjeta.id, destino, tarjeta.estado);
+        const ok = await moverEnTablero(tarjeta.id, destino, tarjeta.version);
         avisar(ok ? `Guardado en ${nombreEstado(destino)}.` : "El ticket ha cambiado. Revisa su estado antes de reintentar.");
       } catch {
         avisar("No se pudo confirmar el cambio. Comprueba la conexión y vuelve a intentarlo.");

@@ -1,21 +1,27 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export function Avisos() {
   const router = useRouter();
+  const privada = usePathname() !== "/";
 
   useEffect(() => {
+    if (!privada) return;
     const fuente = new EventSource("/avisos");
     let temporizador: number | undefined;
+    let pendiente = false;
     let respaldo: number | undefined;
 
     // Agrupar avisos de una misma importación y volver a leer con RLS.
     function actualizar() {
-      if (temporizador !== undefined) return;
+      pendiente = true;
+      if (document.hidden || temporizador !== undefined) return;
       temporizador = window.setTimeout(() => {
         temporizador = undefined;
+        if (document.hidden) return;
+        pendiente = false;
         router.refresh();
       }, 300);
     }
@@ -31,7 +37,7 @@ export function Avisos() {
       respaldo ??= window.setInterval(actualizar, 30_000);
     };
     const alVolver = () => {
-      if (document.visibilityState === "visible") actualizar();
+      if (!document.hidden && (pendiente || fuente.readyState !== EventSource.OPEN)) actualizar();
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => {
@@ -40,7 +46,7 @@ export function Avisos() {
       window.clearInterval(respaldo);
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [router]);
+  }, [privada, router]);
 
   return null;
 }

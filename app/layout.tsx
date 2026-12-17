@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { Avisos } from "../componentes/avisos.tsx";
 
 export const metadata: Metadata = {
   title: "Nomadia",
@@ -10,7 +11,10 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
-      <body className="bg-white font-sans text-ink antialiased">{children}</body>
+      <body className="bg-white font-sans text-ink antialiased">
+        <Avisos />
+        {children}
+      </body>
     </html>
   );
 }

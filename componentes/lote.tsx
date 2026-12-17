@@ -27,6 +27,11 @@ export function Lote({ tickets }: { tickets: Correo[] }) {
         let fila: Resultado;
         try {
           const respuesta = await clasificarPendiente(ticket.id);
+          if (respuesta.pausar) {
+            setResultados(prev => [...prev, { ...ticket, asignado: false,
+              detalle: (respuesta.error ?? "") + " Lote detenido. Los demás siguen pendientes." }]);
+            break;
+          }
           const persona = respuesta.responsable;
           fila = { ...ticket, asignado: !!persona,
             detalle: persona ?? respuesta.error ?? "Sin asignar" };

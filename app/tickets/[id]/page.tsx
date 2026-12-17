@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../componentes/enlace.tsx";
 import { notFound, redirect } from "next/navigation";
 import { Marco } from "../../../componentes/marco.tsx";
 import { VistaCategoria } from "../../../componentes/vista-categoria.tsx";
@@ -12,34 +12,36 @@ import {
   tonoEstado,
 } from "../../../lib/catalogo.ts";
 import { confianzaLegible, fechaLegible } from "../../../lib/fecha.ts";
-import { clasificarTicket, mover } from "../../../lib/server/acciones.ts";
-import { sucesosDe, ticketPorId } from "../../../lib/server/mesa.ts";
+import { ConsultaIA } from "../../../componentes/consulta-ia.tsx";
+import { mover } from "../../../lib/server/acciones.ts";
+import { contadores, sucesosDe, ticketPorId } from "../../../lib/server/mesa.ts";
 import { leerEquipos } from "../../../lib/server/equipos.ts";
 import { leerUsuario } from "../../../lib/server/sesion.ts";
 
-export default async function Detalle({ params }: { params: Promise<{ id: string }> }) {
+export default async function Detalle({ params, searchParams }: { searchParams: Promise<{ pendiente?: string; conflicto?: string }>; params: Promise<{ id: string }> }) {
   const usuario = await leerUsuario();
   if (!usuario) redirect("/");
 
   const { id } = await params;
-  const ticket = await ticketPorId(id);
+  const esAdmin = usuario.rol === "administrador";
+  const [ticket, grupos, equipos] = await Promise.all([
+    ticketPorId(id), contadores(), esAdmin ? leerEquipos().then(datos => datos.equipos) : [],
+  ]);
   if (!ticket) notFound();
 
-  const esAdmin = usuario.rol === "administrador";
   const esSuyo = ticket.responsableUuid === usuario.uuid;
   if (!esAdmin && !esSuyo) redirect("/tablero");
 
   const categoria = categoriaPorId(ticket.categoriaId ?? "");
   const sugerida = categoriaPorId(ticket.categoriaSugeridaId ?? "");
   const responsable = ticket.responsable;
-  const equipos = esAdmin ? (await leerEquipos()).equipos : [];
-  const dudoso = convieneRevisar(ticket.confianza, ticket.revisada);
   const sucesos = await sucesosDe(ticket.id);
+  const dudoso = convieneRevisar(ticket.confianza, ticket.revisada);
   const vuelta = esAdmin ? (dudoso ? "/admin?vista=dudosos" : "/admin") : "/tablero";
   const activo = esAdmin && dudoso ? "dudosos" : esAdmin ? (ticket.categoriaId === null ? "sin-clasificar" : "todos") : ticket.estado;
 
   return (
-    <Marco usuario={usuario} activo={activo}>
+    <Marco grupos={grupos} usuario={usuario} activo={activo}>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_535px]">
         <article className="px-4 py-7 lg:px-[4%]">
           <Link href={vuelta} className="text-sm text-mute">
@@ -53,6 +55,12 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
             {ticket.fromName} · {ticket.fromEmail}
           </p>
           <p className="mt-1 text-sm text-mute">{fechaLegible(ticket.receivedAt)}</p>
+          {ticket.resumen && (
+            <section className="mt-6 rounded-xl bg-white p-4">
+              <h2 className="text-sm font-semibold text-brand">Resumen de IA</h2>
+              <p className="mt-1 leading-relaxed">{ticket.resumen}</p>
+            </section>
+          )}
           <div className="mt-8 whitespace-pre-wrap leading-relaxed">{ticket.body}</div>
         </article>
 
@@ -109,20 +117,21 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
             </div>
           ) : null}
 
+          {esAdmin && !ticket.categoriaId && !ticket.errorClasificacion && (await searchParams).pendiente && (
+            <p role="status" className="mt-3 text-sm">Alta guardada. La IA no está disponible ahora. Reintenta en unos minutos.</p>
+          )}
           {ticket.errorClasificacion ? (
             <p className="mt-4 rounded-xl bg-[#fff5e7] px-4 py-3 text-sm text-[#864919]">{ticket.errorClasificacion}</p>
           ) : null}
 
-          {esAdmin ? (
-            <form action={clasificarTicket} className="mt-5">
-              <input type="hidden" name="ticketId" value={ticket.id} />
-              <button className="h-10 rounded-[9px] border border-brand px-4 text-sm font-semibold text-brand" type="submit">
-                {ticket.categoriaId === null ? "Clasificar ahora" : "Volver a clasificar"}
-              </button>
-            </form>
-          ) : null}
+          {esAdmin && <ConsultaIA key={ticket.version} id={ticket.id} version={ticket.version}
+            asignado={!!ticket.categoriaId} />}
 
-          <form action={mover} className="mt-8">
+          <form key={ticket.version} action={mover} className="mt-8">
+            <input type="hidden" name="version" value={ticket.version} />
+            {(await searchParams).conflicto && (
+              <p role="alert" className="mb-3 text-sm text-amber-900">El ticket ha cambiado. Revisa el estado actual antes de volver a guardar.</p>
+            )}
             <input type="hidden" name="ticketId" value={ticket.id} />
             <label className="block text-xs font-semibold text-[#656a81]" htmlFor="estado">
               Estado
@@ -146,7 +155,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
           </form>
 
           {esAdmin ? (
-            <VistaCategoria key={ticket.id + ticket.categoriaId + ticket.revisada}
+            <VistaCategoria key={ticket.id + ticket.version} version={ticket.version}
               equipos={equipos} id={ticket.id} actual={ticket.categoriaId} revisada={ticket.revisada} />
           ) : null}
 

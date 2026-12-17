@@ -3,13 +3,13 @@ import { Marco } from "../../../componentes/marco.tsx";
 import { Asignacion } from "../../../componentes/asignacion.tsx";
 import { leerUsuario } from "../../../lib/server/sesion.ts";
 import { leerEquipos } from "../../../lib/server/equipos.ts";
-import { leerMesa } from "../../../lib/server/mesa.ts";
+import { contadores, contar } from "../../../lib/server/mesa.ts";
 
 export default async function GestionCategorias() {
   const usuario = await leerUsuario();
   if (!usuario) redirect("/");
   if (usuario.rol !== "administrador") redirect("/tablero");
-  const [{ equipos, responsables }, { tickets }] = await Promise.all([leerEquipos(), leerMesa()]);
+  const [{ equipos, responsables }, grupos] = await Promise.all([leerEquipos(), contadores()]);
 
   return (
     <Marco usuario={usuario} activo="equipos">
@@ -23,7 +23,7 @@ export default async function GestionCategorias() {
           {equipos.map(equipo => (
             <li key={equipo.id} className="p-5">
               <Asignacion equipo={equipo} responsables={responsables}
-                total={tickets.filter(t => t.categoriaId === equipo.id).length} />
+                total={contar(grupos, g => g.categoria_id === equipo.id)} />
             </li>
           ))}
         </ul>

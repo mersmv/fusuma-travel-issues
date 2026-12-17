@@ -1,19 +1,14 @@
 import { salir } from "../lib/server/acciones.ts";
-import { Avisos } from "./avisos.tsx";
-import Link from "next/link";
+import Link from "./enlace.tsx";
 import type { ReactNode } from "react";
 import {
-  convieneRevisar,
   estados,
   iniciales,
   tonoAvatar,
   type Usuario,
 } from "../lib/catalogo.ts";
 import { leerEquipos } from "../lib/server/equipos.ts";
-import { leerMesa, type Ticket } from "../lib/server/mesa.ts";
-
-const cuentaEstado = (tickets: Ticket[], estado: string) =>
-  tickets.filter((ticket) => ticket.categoriaId !== null && ticket.estado === estado).length;
+import { contar, contadores, type Grupo } from "../lib/server/mesa.ts";
 
 const Avatar = ({ id, nombre }: { id: string; nombre: string }) => (
   <span
@@ -25,19 +20,24 @@ const Avatar = ({ id, nombre }: { id: string; nombre: string }) => (
 
 export const Marco = async ({
   usuario,
+  grupos: datos,
   activo,
   responsable = "",
   categoria = "",
   children,
 }: {
   usuario: Usuario;
+  grupos?: Grupo[];
   activo?: string;
   responsable?: string;
   categoria?: string;
   children: ReactNode;
 }) => {
   const esAdmin = usuario.rol === "administrador";
-  const { tickets } = await leerMesa();
+  const [grupos, responsables] = await Promise.all([
+    datos ?? contadores(),
+    esAdmin ? leerEquipos().then(datos => datos.responsables) : [],
+  ]);
   const consulta = (vista: string) => {
     const parametros = new URLSearchParams();
     if (vista && vista !== "todos") parametros.set("vista", vista);
@@ -48,18 +48,18 @@ export const Marco = async ({
   };
   const entradas = esAdmin
     ? [
-        { id: "todos", nombre: "Todos los tickets", href: consulta("todos"), cuenta: tickets.length },
+        { id: "todos", nombre: "Todos los tickets", href: consulta("todos"), cuenta: contar(grupos) },
         {
           id: "sin-clasificar",
           nombre: "Sin clasificar",
           href: consulta("sin-clasificar"),
-          cuenta: tickets.filter((ticket) => ticket.categoriaId === null).length,
+          cuenta: contar(grupos, g => !g.categoria_id),
         },
         {
           id: "dudosos",
           nombre: "Por revisar",
           href: consulta("dudosos"),
-          cuenta: tickets.filter((ticket) => convieneRevisar(ticket.confianza, ticket.revisada)).length,
+          cuenta: grupos.reduce((n, g) => n + g.dudosos, 0),
         },
         { id: "equipos", nombre: "Gestionar categorías", href: "/admin/categorias", cuenta: null },
         { id: "evaluacion", nombre: "Evaluación de la IA", href: "/admin/evaluacion", cuenta: null },
@@ -69,20 +69,18 @@ export const Marco = async ({
           id: "todos",
           nombre: "Tus tickets",
           href: "/tablero",
-          cuenta: tickets.length,
+          cuenta: contar(grupos),
         },
         ...estados.map((estado) => ({
           id: estado.id,
           nombre: estado.nombre,
           href: `/tablero?estado=${estado.id}`,
-          cuenta: cuentaEstado(tickets, estado.id),
+          cuenta: contar(grupos, g => !!g.categoria_id && g.estado === estado.id),
         })),
       ];
-  const responsables = esAdmin ? (await leerEquipos()).responsables : [];
 
   return (
     <div className="mesa min-h-screen text-ink">
-      <Avisos />
       <input id="menu-nomadia" type="checkbox" className="peer hidden" />
       <label
         htmlFor="menu-nomadia"
@@ -126,7 +124,7 @@ export const Marco = async ({
               <nav className="grid" aria-label="Responsables">
                 {responsables.map((persona) => {
                   const seleccionada = responsable === persona.codigo;
-                  const cuenta = tickets.filter((ticket) => ticket.responsableUuid === persona.id).length;
+                  const cuenta = contar(grupos, g => g.responsable_id === persona.id);
                   return (
                     <Link
                       key={persona.id}

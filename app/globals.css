@@ -134,3 +134,21 @@ button:hover:not(:disabled), a.bg-brand:hover { filter: brightness(.9); }
   .indicador { padding:8px; }
   .mesa header p { font-size:12px; max-width:68%; }
 }
+
+.progreso-ruta {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 3px;
+  pointer-events: none;
+  background: #7965ff;
+  transform-origin: left;
+  animation: progreso-nomadia 1.6s ease-out forwards;
+}
+@keyframes progreso-nomadia {
+  from { transform: scaleX(.08); }
+  to { transform: scaleX(.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progreso-ruta { animation: none; }
+}

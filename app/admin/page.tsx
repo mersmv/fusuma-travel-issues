@@ -1,11 +1,12 @@
-import Link from "next/link";
+import Link from "../../componentes/enlace.tsx";
+import Form from "next/form";
+import { leerEquipos } from "../../lib/server/equipos.ts";
 import { redirect } from "next/navigation";
 import { SelectorVista } from "../../componentes/selector-vista.tsx";
 import { Kanban } from "../../componentes/kanban.tsx";
 import { Marco } from "../../componentes/marco.tsx";
 import {
   categorias,
-  convieneRevisar,
   estados,
   iniciales,
   nombreEstado,
@@ -14,7 +15,7 @@ import {
 } from "../../lib/catalogo.ts";
 import { Lote } from "../../componentes/lote.tsx";
 import { alta, importar } from "../../lib/server/acciones.ts";
-import { leerMesa, type Ticket } from "../../lib/server/mesa.ts";
+import { consultarMesa, contar } from "../../lib/server/mesa.ts";
 import { leerUsuario } from "../../lib/server/sesion.ts";
 
 const porPagina = 8;
@@ -22,7 +23,7 @@ const porPagina = 8;
 const avisos: Record<string, string> = {
   importados: "Los correos nuevos ya están guardados. Aún no tienen clasificación.",
   "ya-importados": "Esos correos ya estaban importados. No se han duplicado.",
-  "alta-incompleta": "Para dar de alta un ticket hacen falta remitente, asunto y cuerpo.",
+  "alta-incompleta": "Comprueba el email y completa todos los campos. Máximo 120 caracteres de nombre, 250 de asunto y 12 000 de mensaje.",
 };
 
 const nombreCorto = (id: string | null) => {
@@ -38,12 +39,6 @@ const dia = (iso: string) =>
 const hora = (iso: string) =>
   new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
-const coincideVista = (ticket: Ticket, vista: string) => {
-  if (vista === "sin-clasificar") return ticket.categoriaId === null;
-  if (vista === "dudosos") return convieneRevisar(ticket.confianza, ticket.revisada);
-  return true;
-};
-
 const titulos: Record<string, string> = {
   todos: "Todos los tickets",
   "sin-clasificar": "Sin clasificar",
@@ -53,13 +48,14 @@ const titulos: Record<string, string> = {
 export default async function Admin({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const usuario = await leerUsuario();
   if (!usuario) redirect("/");
   if (usuario.rol !== "administrador") redirect("/tablero");
 
-  const parametros = await searchParams;
+  const parametros = Object.fromEntries(Object.entries(await searchParams)
+    .map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const vista = ["sin-clasificar", "dudosos"].includes(parametros.vista ?? "") ? parametros.vista! : "todos";
   const sinClasificar = vista === "sin-clasificar";
   const responsable = sinClasificar ? "" : parametros.responsable ?? "";
@@ -69,26 +65,16 @@ export default async function Admin({
   const orden = parametros.orden === "asc" || (!parametros.orden && sinClasificar) ? "asc" : "desc";
   const soloLista = vista === "sin-clasificar" || responsable === "ninguno";
   const modo = soloLista || parametros.modo === "lista" ? "lista" : "tablero";
-  const mesa = await leerMesa();
-  const base = mesa.tickets.filter((ticket) => {
-    if (!coincideVista(ticket, vista)) return false;
-    if (responsable === "ninguno" && ticket.responsable?.codigo) return false;
-    if (responsable && responsable !== "ninguno" && ticket.responsable?.codigo !== responsable) return false;
-    if (categoria && ticket.categoriaId !== categoria) return false;
-    if (estado && (ticket.estado !== estado || ticket.categoriaId === null)) return false;
-    if (!consulta) return true;
-    const texto = `${ticket.subject} ${ticket.fromName} ${ticket.fromEmail} ${ticket.body} ${ticket.externalId ?? ""}`.toLowerCase();
-    return texto.includes(consulta);
-  });
-  const ordenados = [...base].sort((a, b) =>
-    orden === "asc" ? a.receivedAt.localeCompare(b.receivedAt) : b.receivedAt.localeCompare(a.receivedAt),
-  );
-  const pendientes = ordenados.filter(ticket => !ticket.categoriaId).length;
-  const paginas = Math.max(1, Math.ceil(ordenados.length / porPagina));
-  const pagina = Math.min(Math.max(1, Math.trunc(Number(parametros.pagina ?? "1")) || 1), paginas);
-  const visibles = modo === "lista" ? ordenados.slice((pagina - 1) * porPagina, pagina * porPagina) : ordenados;
+  const solicitada = Math.min(2147483647, Math.max(1, Math.trunc(Number(parametros.pagina)) || 1));
+  const [{ tickets: visibles, total, pendientes, pagina, grupos }] = await Promise.all([
+    consultarMesa({
+      vista, persona: responsable, categoria, estado_filtro: estado, buscar: consulta,
+      ascendente: orden === "asc", pagina: modo === "lista" ? solicitada : 0,
+    }),
+    leerEquipos(),
+  ]);
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
   const aviso = parametros.aviso ? avisos[parametros.aviso] : undefined;
-  const clasificados = mesa.tickets.filter((ticket) => ticket.categoriaId);
 
   const href = (cambios: Record<string, string | undefined>) => {
     const actual: Record<string, string | undefined> = {
@@ -110,13 +96,13 @@ export default async function Admin({
   };
 
   return (
-    <Marco usuario={usuario} activo={vista} responsable={responsable} categoria={categoria}>
+    <Marco grupos={grupos} usuario={usuario} activo={vista} responsable={responsable} categoria={categoria}>
       <div className="px-4 py-7 lg:px-[3.2%]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <h1 className="flex items-center gap-3 text-[30px] font-bold tracking-[-1.2px]">
             {titulos[vista]}
             <span className="rounded-lg bg-[#efeff7] px-2 py-1 text-[15px] font-semibold text-[#686b86]">
-              {ordenados.length}
+              {total}
             </span>
           </h1>
           <div className="flex flex-wrap items-start gap-2">
@@ -141,7 +127,7 @@ export default async function Admin({
 
         {!sinClasificar && <div className="resumen-estados mt-5 grid grid-cols-2 gap-2 xl:grid-cols-4">
           {estados.map((item) => {
-            const cuenta = clasificados.filter((ticket) => ticket.estado === item.id).length;
+            const cuenta = contar(grupos, g => !!g.categoria_id && g.estado === item.id);
             const activo = estado === item.id;
             return (
               <Link
@@ -157,22 +143,20 @@ export default async function Admin({
           })}
         </div>}
 
-        <form className="filtros mt-5 flex flex-wrap items-center gap-2" method="get">
+        <Form action="/admin" scroll={false} className="filtros mt-5 flex flex-wrap items-center gap-2">
           {vista !== "todos" ? <input type="hidden" name="vista" value={vista} /> : null}
           {responsable ? <input type="hidden" name="responsable" value={responsable} /> : null}
           {estado ? <input type="hidden" name="estado" value={estado} /> : null}
           {modo === "lista" ? <input type="hidden" name="modo" value={modo} /> : null}
           <label className="flex h-10 min-w-[220px] flex-1 items-center rounded-[9px] border border-[#dfe1ea] px-3 text-sm text-[#82879c]">
-            <span className="sr-only">Buscar</span>
-            <input
-              name="q"
+            <span className="sr-only">Buscar por asunto, remitente o identificador. Pulsa Enter para buscar.</span>
+            <input key={parametros.q ?? ""} type="search" name="q" enterKeyHint="search"
               defaultValue={parametros.q ?? ""}
-              placeholder="Buscar por asunto, remitente o identificador"
-              className="w-full bg-transparent text-[#282942] outline-none"
-            />
+              placeholder="Asunto, remitente o ID · Pulsa Enter para buscar"
+              className="min-w-0 flex-1 bg-transparent text-[#282942] outline-none" />
           </label>
           <input type="hidden" name="orden" value={orden} />
-          {!sinClasificar && <select name="categoria" defaultValue={categoria} className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-3 text-sm">
+          {!sinClasificar && <select key={categoria} name="categoria" defaultValue={categoria} className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-3 text-sm">
             <option value="">Categoría</option>
             {categorias.map((item) => (
               <option key={item.id} value={item.id}>
@@ -187,7 +171,7 @@ export default async function Admin({
             Limpiar
           </Link>
           {!soloLista && <SelectorVista lista={modo === "lista"} tableroHref={href({ modo: undefined })} listaHref={href({ modo: "lista" })} />}
-        </form>
+        </Form>
 
         {modo === "tablero" && pendientes > 0 && (
           <Link className="pendientes" href={href({ vista: "sin-clasificar", modo: undefined })}>
@@ -196,7 +180,7 @@ export default async function Admin({
           </Link>
         )}
 
-        {ordenados.length === 0 ? (
+        {total === 0 ? (
           <div className="mt-8 rounded-[13px] border border-line py-12 text-center">
             <p>{vista === "dudosos" && !consulta && !categoria && !responsable && !estado ? "No quedan tickets por revisar." : sinClasificar && !consulta ? "Todos los tickets están clasificados." : "No hay tickets con estos filtros."}</p>
             {(!sinClasificar || consulta) && <Link href={sinClasificar ? "/admin?vista=sin-clasificar" : "/admin"} className="mt-4 inline-flex h-10 items-center rounded-[9px] bg-brand px-4 text-sm text-white">
@@ -205,7 +189,7 @@ export default async function Admin({
           </div>
         ) : modo === "tablero" ? (
           <div className="mt-4">
-            <Kanban tickets={ordenados} />
+            <Kanban tickets={visibles} />
           </div>
         ) : (
           <div className="mt-4 overflow-hidden rounded-[13px] border border-line bg-white">
@@ -225,10 +209,11 @@ export default async function Admin({
                   <li key={ticket.id} className="border-t border-line">
                     <Link
                       href={`/tickets/${ticket.id}`}
-                      className={sinClasificar ? "flex items-center justify-between gap-3 px-5 py-4 hover:bg-pale" : "grid gap-2 px-4 py-4 hover:bg-[#f4f3ff] md:h-[71px] md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] md:items-center md:px-5"}
+                      className={sinClasificar ? "flex items-center justify-between gap-3 px-5 py-4 hover:bg-pale" : "grid gap-2 px-4 py-4 hover:bg-[#f4f3ff] md:min-h-[71px] md:grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] md:items-center md:px-5"}
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{ticket.subject}</span>
+                        {ticket.resumen && <span className="mt-1 block truncate text-sm text-mute" title={ticket.resumen}>{ticket.resumen}</span>}
                         <span className="mt-1 block truncate text-xs text-[#757b93]">
                           {ticket.externalId ?? "Alta manual"} · {ticket.fromName}
                         </span>
@@ -261,7 +246,7 @@ export default async function Admin({
             </ul>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-mute">
               <span>
-                {(pagina - 1) * porPagina + 1}–{Math.min(pagina * porPagina, ordenados.length)} de {ordenados.length}
+                {(pagina - 1) * porPagina + 1}–{Math.min(pagina * porPagina, total)} de {total}
               </span>
               <span className="flex gap-1">
                 {Array.from({ length: paginas }, (_, indice) => indice + 1).map((numero) => (
@@ -294,19 +279,19 @@ export default async function Admin({
             <p className="mt-2 text-sm text-mute">Se guarda el correo y después lo clasifica el mismo modelo.</p>
             <label className="mt-5 block text-xs font-semibold text-[#656a81]">
               Nombre
-              <input name="fromName" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
+              <input name="fromName" maxLength={120} required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
             </label>
             <label className="mt-4 block text-xs font-semibold text-[#656a81]">
               Email
-              <input name="fromEmail" type="email" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
+              <input name="fromEmail" maxLength={254} type="email" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
             </label>
             <label className="mt-4 block text-xs font-semibold text-[#656a81]">
               Asunto
-              <input name="subject" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
+              <input name="subject" maxLength={250} required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
             </label>
             <label className="mt-4 block text-xs font-semibold text-[#656a81]">
               Cuerpo
-              <textarea name="body" required rows={6} className="mt-2 w-full rounded-lg border border-[#dddfea] p-3 text-sm font-normal" />
+              <textarea name="body" maxLength={12000} required rows={6} className="mt-2 w-full rounded-lg border border-[#dddfea] p-3 text-sm font-normal" />
             </label>
             <button className="mt-6 h-[42px] rounded-[9px] bg-brand px-4 text-sm font-semibold text-white" type="submit">
               Crear y clasificar

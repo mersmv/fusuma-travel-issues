@@ -4,9 +4,9 @@ import { useActionState, useState } from "react";
 import type { EquipoConNombre } from "../lib/server/equipos.ts";
 import { corregir } from "../lib/server/acciones.ts";
 
-type Props = { equipos: EquipoConNombre[]; id: string; actual: string | null; revisada: boolean };
+type Props = { version: string; equipos: EquipoConNombre[]; id: string; actual: string | null; revisada: boolean };
 
-export function VistaCategoria({ equipos, id, actual, revisada }: Props) {
+export function VistaCategoria({ version, equipos, id, actual, revisada }: Props) {
   const [categoriaId, seleccionar] = useState(actual ?? "");
   const [error, guardar, pendiente] = useActionState(corregir, "");
   const categoria = equipos.find(item => item.id === categoriaId);
@@ -18,6 +18,7 @@ export function VistaCategoria({ equipos, id, actual, revisada }: Props) {
   return (
     <form action={guardar} className="mt-8">
       <input type="hidden" name="ticketId" value={id} />
+      <input type="hidden" name="version" value={version} />
       <input type="hidden" name="anterior" value={actual ?? ""} />
       <label className="block text-sm font-semibold" htmlFor="categoriaId">
         Categoría

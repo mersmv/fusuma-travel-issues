@@ -1,0 +1,11 @@
+.env*
+README*.md
+Accesos-Nomadia.txt
+*.log
+*.pem
+*.tsbuildinfo
+scripts/
+tests/
+supabase/
+coverage/
+data/

@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "./enlace.tsx";
 
 type Props = { lista: boolean; tableroHref: string; listaHref: string };
 

@@ -1,9 +1,11 @@
 import { cache } from "react";
-import { categoriaPorNombre, categoriaPorId, type Estado } from "../catalogo.ts";
+import type { Clasificacion } from "./clasificar.mts";
+import { confianzaBaja, categoriaPorNombre, categoriaPorId, type Estado } from "../catalogo.ts";
 import { sesion } from "./sesion.ts";
 
 export type Ticket = {
   id: string;
+  version: string;
   externalId: string | null;
   origen: "correo" | "manual";
   receivedAt: string;
@@ -11,6 +13,7 @@ export type Ticket = {
   fromEmail: string;
   subject: string;
   body: string;
+  resumen: string | null;
   estado: Estado;
   categoriaId: string | null;
   categoriaSugeridaId: string | null;
@@ -31,8 +34,8 @@ export type Suceso = {
 };
 
 
-const campos = `id,externalId:external_id,origen,receivedAt:received_at,
-  fromName:from_name,fromEmail:from_email,subject,body,estado,categoriaId:categoria_id,
+const campos = `id,version:updated_at,externalId:external_id,origen,receivedAt:received_at,
+  fromName:from_name,fromEmail:from_email,subject,body,resumen,estado,categoriaId:categoria_id,
   categoriaSugeridaId:categoria_sugerida_id,revisada,confianza,motivo,errorClasificacion:error_clasificacion,
   equipo:categories!tickets_categoria_id_fkey(responsable_id,responsable:profiles!categories_responsable_id_fkey(codigo,nombre))`;
 
@@ -48,12 +51,43 @@ function convertir({ equipo, ...fila }: FilaTicket): Ticket {
   };
 }
 
-export const leerMesa = cache(async () => {
+export type Ficha = Pick<Ticket, "id" | "version" | "externalId" | "receivedAt" | "fromName" |
+  "subject" | "resumen" | "estado" | "categoriaId" | "confianza" | "revisada" |
+  "errorClasificacion" | "responsable">;
+
+export type Grupo = {
+  estado: Estado; categoria_id: string | null; responsable_id: string | null;
+  cantidad: number; dudosos: number;
+};
+
+type Mesa = { grupos: Grupo[]; tickets: Ficha[]; total: number; pendientes: number; pagina: number };
+
+export async function consultarMesa(filtros: {
+  vista: string; persona?: string; categoria?: string; estado_filtro?: string;
+  buscar?: string; ascendente?: boolean; pagina?: number;
+}) {
   const db = await sesion();
-  const { data } = await db.from("tickets").select(campos)
-    .order("received_at", { ascending: false }).overrideTypes<FilaTicket[], { merge: false }>().throwOnError();
-  return { tickets: data.map(convertir) };
-});
+  const { data } = await db.rpc("consultar_mesa", { ...filtros, umbral: confianzaBaja })
+    .throwOnError();
+  if (!Array.isArray(data?.tickets) || !Array.isArray(data?.grupos)) {
+    throw new Error("Respuesta de mesa incompleta.");
+  }
+  return data as Mesa;
+}
+
+export const contadores = cache(async () => (await consultarMesa({ vista: "contadores" })).grupos);
+
+export function contar(grupos: Grupo[], incluir: (grupo: Grupo) => boolean = () => true) {
+  return grupos.reduce((total, g) => total + (incluir(g) ? g.cantidad : 0), 0);
+}
+
+export async function leerEvaluacion() {
+  const db = await sesion();
+  const { data } = await db.from("tickets")
+    .select("id,origen,subject,externalId:external_id,categoriaId:categoria_id,categoriaSugeridaId:categoria_sugerida_id,confianza,revisada")
+    .not("categoria_sugerida_id", "is", null).order("received_at", { ascending: false }).throwOnError();
+  return data;
+}
 
 export async function ticketPorId(id: string) {
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return null;
@@ -93,41 +127,37 @@ export async function crearManual(datos: {
   return data;
 }
 
-async function actualizar(id: string, cambios: Record<string, unknown>) {
-  const db = await sesion();
-  await db.from("tickets").update(cambios).eq("id", id).select("id").single().throwOnError();
-}
-
 export async function guardarClasificacion(
-  id: string, resultado: { categoria: string; confianza: number; motivo: string } | null,
+  ticket: Ticket, resultado: Clasificacion | null,
   error: string | null,
-  soloPendiente = false,
 ) {
   const categoria = resultado && categoriaPorNombre(resultado.categoria);
   const cambios = categoria && resultado ? {
-    categoria_id: categoria.id, categoria_sugerida_id: categoria.id,
+    categoria_id: categoria.id, categoria_sugerida_id: categoria.id, resumen: resultado.resumen,
     revisada: false, confianza: resultado.confianza, motivo: resultado.motivo, error_clasificacion: null,
   } : { error_clasificacion: error ?? "Categoría desconocida" };
 
-  if (!soloPendiente) return actualizar(id, cambios);
-  // No sobrescribir una asignación hecha mientras respondía el modelo.
   const db = await sesion();
-  await db.from("tickets").update(cambios).eq("id", id).is("categoria_id", null).throwOnError();
+  const { data } = await db.from("tickets").update(cambios)
+    .eq("id", ticket.id).eq("updated_at", ticket.version)
+    .is("categoria_id", null).is("categoria_sugerida_id", null).eq("revisada", false)
+    .select("id").maybeSingle().throwOnError();
+  return !!data;
 }
 
-export async function cambiarEstado(id: string, estado: Estado, anterior: Estado) {
+export async function cambiarEstado(id: string, estado: Estado, version: string) {
   const db = await sesion();
   const { data } = await db.from("tickets").update({ estado })
-    .eq("id", id).eq("estado", anterior).select("id").maybeSingle().throwOnError();
+    .eq("id", id).eq("updated_at", version).select("id").maybeSingle().throwOnError();
   return Boolean(data);
 }
 
-export async function corregirCategoria(id: string, categoriaId: string, anterior: string) {
+export async function corregirCategoria(id: string, categoriaId: string, anterior: string, version: string) {
   if (!categoriaPorId(categoriaId)) return false;
   const db = await sesion();
   const consulta = db.from("tickets")
     .update({ categoria_id: categoriaId, revisada: true, error_clasificacion: null })
-    .eq("id", id);
+    .eq("id", id).eq("updated_at", version);
   if (anterior) consulta.eq("categoria_id", anterior);
   else consulta.is("categoria_id", null);
   if (anterior === categoriaId) consulta.eq("revisada", false);
