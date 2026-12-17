@@ -111,7 +111,9 @@ La demo trabaja con el lote proporcionado y altas manuales. Quedan fuera la cone
 
 ## Uso de asistentes de IA
 
-Gestioné el proyecto por fases. Definí las prioridades, probé los flujos con las cuentas de demostración y decidí qué cambios incorporar a partir de los resultados. Me apoyé en asistentes de IA para analizar el enunciado, generar y revisar código React y SQL, integrar Gemini y Supabase, preparar pruebas y redactar este README.
+Organicé el proyecto por fases y decidí qué probar y qué cambiar en cada una. Usé **Cursor** como asistente de código en el editor. Con **Codex** abordé tareas que requerían trabajar entre el código, la terminal y los servicios del proyecto, como revisar las migraciones de Supabase, medir los tiempos de carga y desplegar en Vercel. También me apoyé en Codex para preparar pruebas y redactar este README.
+
+Combiné pruebas manuales y automáticas. Yo creé un ticket desde administración, revisé correos ambiguos y probé qué ocurría al confirmar o corregir una categoría. A Codex le pedí que comprobara el acceso con las cinco cuentas y que verificara en Supabase que un responsable podía mover sus propios tickets, pero no los de otro equipo.
 
 ## Configurar Supabase desde cero
 
