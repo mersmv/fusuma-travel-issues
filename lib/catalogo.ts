@@ -10,26 +10,24 @@ export const estados = [
 export type Estado = (typeof estados)[number]["id"];
 export type Rol = "administrador" | "responsable";
 
-export const usuarios = [
-  { id: "mercedes", nombre: "Mercedes Sierra", rol: "administrador", equipo: "Administración" },
-  { id: "lucia", nombre: "Lucía Ferrer", rol: "responsable", equipo: "Reservas y modificaciones" },
-  { id: "marc", nombre: "Marc Oliver", rol: "responsable", equipo: "Facturación y pagos" },
-  { id: "irene", nombre: "Irene Salas", rol: "responsable", equipo: "Incidencias en destino" },
-  { id: "dani", nombre: "Dani Pons", rol: "responsable", equipo: "Acceso y soporte técnico" },
-] as const;
+export type Usuario = { id: string; uuid: string; nombre: string; rol: Rol; equipo: string };
+export type Responsable = { id: string; codigo: string; nombre: string };
+export type Equipo = { id: string; nombre: string; responsable_id: string };
 
-export type Usuario = (typeof usuarios)[number];
+export function nombreEquipo(rol: Rol, equipos: { nombre: string }[]) {
+  if (rol === "administrador") return "Administración";
+  return equipos.map(e => e.nombre).sort().join(" · ") || "Sin categorías asignadas";
+}
 
+// Vocabulario del clasificador. Las asignaciones se consultan en Supabase.
 export const categorias = [
-  { id: "reservas", nombre: "Reservas y modificaciones", responsableId: "lucia" },
-  { id: "facturacion", nombre: "Facturación y pagos", responsableId: "marc" },
-  { id: "destino", nombre: "Incidencias en destino", responsableId: "irene" },
-  { id: "acceso", nombre: "Acceso y soporte técnico", responsableId: "dani" },
+  { id: "reservas", nombre: "Reservas y modificaciones" },
+  { id: "facturacion", nombre: "Facturación y pagos" },
+  { id: "destino", nombre: "Incidencias en destino" },
+  { id: "acceso", nombre: "Acceso y soporte técnico" },
 ] as const;
 
 export type Categoria = (typeof categorias)[number];
-
-export const usuarioPorId = (id: string) => usuarios.find((usuario) => usuario.id === id);
 
 export const categoriaPorId = (id: string) => categorias.find((categoria) => categoria.id === id);
 

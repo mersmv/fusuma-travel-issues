@@ -8,7 +8,7 @@ const pedir = (ruta: string, cookie = "") => fetch(base+ruta,{redirect:"manual",
 try {
   await Promise.race([once(app.stdout,"data"),once(app,"exit")]);
   await new Promise(resolve=>setTimeout(resolve,2000));
-  for (const ruta of ["/admin","/tablero","/tickets/123"]) {
+  for (const ruta of ["/admin","/admin/categorias","/tablero","/tickets/123"]) {
     const res = await pedir(ruta,"nomadia_sesion=mercedes");
     assert.equal(res.headers.get("location"),"/");
     console.log(ruta, "sin sesión OK");
@@ -28,6 +28,13 @@ try {
     const contenido = await pagina.text();
     assert.ok(contenido.includes("Cerrar sesión"));
     if (codigo !== "mercedes") assert.ok(!contenido.includes('aria-label="Responsables"'));
+    const gestion = await pedir("/admin/categorias",cookie);
+    if (destino === "/admin") {
+      assert.equal(gestion.status,200);
+      assert.equal(((await gestion.text()).match(/<select /g) ?? []).length,4);
+    } else {
+      assert.equal(gestion.headers.get("location"),"/tablero");
+    }
     const enlace = contenido.match(/href="(\/tickets\/[a-f0-9-]+)"/);
     if (codigo === "mercedes") assert.ok(enlace);
     if (enlace) {

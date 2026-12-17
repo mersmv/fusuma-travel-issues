@@ -11,7 +11,6 @@ import {
   nombreEstado,
   tonoAvatar,
   tonoEstado,
-  usuarioPorId,
 } from "../../lib/catalogo.ts";
 import { Lote } from "../../componentes/lote.tsx";
 import { alta, importar } from "../../lib/server/acciones.ts";
@@ -73,8 +72,8 @@ export default async function Admin({
   const mesa = await leerMesa();
   const base = mesa.tickets.filter((ticket) => {
     if (!coincideVista(ticket, vista)) return false;
-    if (responsable === "ninguno" && ticket.responsableId) return false;
-    if (responsable && responsable !== "ninguno" && ticket.responsableId !== responsable) return false;
+    if (responsable === "ninguno" && ticket.responsable?.codigo) return false;
+    if (responsable && responsable !== "ninguno" && ticket.responsable?.codigo !== responsable) return false;
     if (categoria && ticket.categoriaId !== categoria) return false;
     if (estado && (ticket.estado !== estado || ticket.categoriaId === null)) return false;
     if (!consulta) return true;
@@ -221,7 +220,7 @@ export default async function Admin({
             </div>
             <ul>
               {visibles.map((ticket) => {
-                const dueno = usuarioPorId(ticket.responsableId ?? "");
+                const dueno = ticket.responsable;
                 return (
                   <li key={ticket.id} className="border-t border-line">
                     <Link
@@ -240,7 +239,7 @@ export default async function Admin({
                       </span>
                       <span className="flex items-center gap-2 text-[12.5px]">
                         {dueno ? (
-                          <span className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold ${tonoAvatar[dueno.id]}`}>
+                          <span className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold ${tonoAvatar[dueno.codigo]}`}>
                             {iniciales(dueno.nombre)}
                           </span>
                         ) : null}

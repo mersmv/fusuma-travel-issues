@@ -13,12 +13,14 @@ import {
   importarCorreos,
   ticketPorId,
 } from "./mesa.ts";
-import { borrarUsuario, iniciarSesion, leerUsuario } from "./sesion.ts";
+import { borrarUsuario, iniciarSesion, leerUsuario, sesion } from "./sesion.ts";
+import { leerEquipos } from "./equipos.ts";
 
 const refrescar = (ticketId?: string) => {
   revalidatePath("/tablero");
   revalidatePath("/admin");
   revalidatePath("/admin/evaluacion");
+  revalidatePath("/admin/categorias");
   if (ticketId) revalidatePath(`/tickets/${ticketId}`);
 };
 
@@ -31,6 +33,27 @@ const exigir = async () => {
 async function exigirAdministracion() {
   const usuario = await exigir();
   if (usuario.rol !== "administrador") redirect("/tablero");
+}
+
+export async function asignarResponsable(_error: string, datos: FormData) {
+  await exigirAdministracion();
+  const { equipos, responsables } = await leerEquipos();
+  const equipo = equipos.find(e => e.id === datos.get("categoria"));
+  const nuevo = responsables.find(p => p.id === datos.get("responsable"));
+  if (!equipo || !nuevo) return "Selecciona un responsable válido.";
+  const conflicto = "La asignación ha cambiado. Recarga la página antes de guardar.";
+  if (equipo.responsable_id !== datos.get("anterior")) return conflicto;
+  if (nuevo.id === equipo.responsable_id) return "";
+
+  const db = await sesion();
+  const { data, error } = await db.from("categories")
+    .update({ responsable_id: nuevo.id })
+    .eq("id", equipo.id).eq("responsable_id", equipo.responsable_id)
+    .select("id").maybeSingle();
+  if (error) return "No se pudo guardar el cambio. Inténtalo de nuevo.";
+  if (!data) return conflicto;
+  revalidatePath("/", "layout");
+  return "";
 }
 
 const mensajeDeFallo = (error: unknown) => {
@@ -93,7 +116,7 @@ export async function clasificarPendiente(id: string) {
   await clasificarUno(id, true);
   const ticket = await ticketPorId(id);
   if (!ticket) return { responsable: null, error: "Ticket no disponible." };
-  return { responsable: ticket.responsableId, error: ticket.errorClasificacion };
+  return { responsable: ticket.responsable?.nombre ?? null, error: ticket.errorClasificacion };
 }
 
 export async function moverEnTablero(ticketId: string, destino: string, anterior?: string) {

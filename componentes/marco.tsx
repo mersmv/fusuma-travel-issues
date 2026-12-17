@@ -1,14 +1,15 @@
 import { salir } from "../lib/server/acciones.ts";
+import { Avisos } from "./avisos.tsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   convieneRevisar,
   estados,
-  usuarios,
   iniciales,
   tonoAvatar,
   type Usuario,
 } from "../lib/catalogo.ts";
+import { leerEquipos } from "../lib/server/equipos.ts";
 import { leerMesa, type Ticket } from "../lib/server/mesa.ts";
 
 const cuentaEstado = (tickets: Ticket[], estado: string) =>
@@ -60,6 +61,7 @@ export const Marco = async ({
           href: consulta("dudosos"),
           cuenta: tickets.filter((ticket) => convieneRevisar(ticket.confianza, ticket.revisada)).length,
         },
+        { id: "equipos", nombre: "Gestionar categorías", href: "/admin/categorias", cuenta: null },
         { id: "evaluacion", nombre: "Evaluación de la IA", href: "/admin/evaluacion", cuenta: null },
       ]
     : [
@@ -76,10 +78,11 @@ export const Marco = async ({
           cuenta: cuentaEstado(tickets, estado.id),
         })),
       ];
-  const responsables = usuarios.filter(persona => persona.rol === "responsable");
+  const responsables = esAdmin ? (await leerEquipos()).responsables : [];
 
   return (
     <div className="mesa min-h-screen text-ink">
+      <Avisos />
       <input id="menu-nomadia" type="checkbox" className="peer hidden" />
       <label
         htmlFor="menu-nomadia"
@@ -122,12 +125,12 @@ export const Marco = async ({
               </p>
               <nav className="grid" aria-label="Responsables">
                 {responsables.map((persona) => {
-                  const seleccionada = responsable === persona.id;
-                  const cuenta = tickets.filter((ticket) => ticket.responsableId === persona.id).length;
+                  const seleccionada = responsable === persona.codigo;
+                  const cuenta = tickets.filter((ticket) => ticket.responsableUuid === persona.id).length;
                   return (
                     <Link
                       key={persona.id}
-                      href={consultaPersona(persona.id, activo, categoria)}
+                      href={consultaPersona(persona.codigo, activo, categoria)}
                       aria-current={seleccionada ? "page" : undefined}
                       className={
                         seleccionada
@@ -135,7 +138,7 @@ export const Marco = async ({
                           : "flex h-10 items-center gap-2 rounded-[9px] px-3 text-sm text-[#4f536b] hover:bg-[#ebebf9]"
                       }
                     >
-                      <Avatar id={persona.id} nombre={persona.nombre} />
+                      <Avatar id={persona.codigo} nombre={persona.nombre} />
                       <span className="min-w-0 flex-1 truncate">{persona.nombre}</span>
                       <span className="text-sm tabular-nums">{cuenta}</span>
                     </Link>
@@ -173,7 +176,7 @@ export const Marco = async ({
 
 const consultaPersona = (persona: string, activo: string | undefined, categoria: string) => {
   const parametros = new URLSearchParams();
-  if (activo && activo !== "todos" && activo !== "sin-clasificar") parametros.set("vista", activo);
+  if (activo === "dudosos") parametros.set("vista", activo);
   parametros.set("responsable", persona);
   if (categoria) parametros.set("categoria", categoria);
   return `/admin?${parametros.toString()}`;

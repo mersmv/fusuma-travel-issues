@@ -17,7 +17,7 @@ export type Ticket = {
   revisada: boolean;
   confianza: number | null;
   motivo: string | null;
-  responsableId: string | null;
+  responsable: { codigo: string; nombre: string } | null;
   responsableUuid: string | null;
   errorClasificacion: string | null;
 };
@@ -34,16 +34,16 @@ export type Suceso = {
 const campos = `id,externalId:external_id,origen,receivedAt:received_at,
   fromName:from_name,fromEmail:from_email,subject,body,estado,categoriaId:categoria_id,
   categoriaSugeridaId:categoria_sugerida_id,revisada,confianza,motivo,errorClasificacion:error_clasificacion,
-  equipo:categories!tickets_categoria_id_fkey(responsable_id)`;
+  equipo:categories!tickets_categoria_id_fkey(responsable_id,responsable:profiles!categories_responsable_id_fkey(codigo,nombre))`;
 
-type FilaTicket = Omit<Ticket, "responsableId" | "responsableUuid"> & {
-  equipo: { responsable_id: string } | null;
+type FilaTicket = Omit<Ticket, "responsable" | "responsableUuid"> & {
+  equipo: { responsable_id: string; responsable: Ticket["responsable"] } | null;
 };
 
 function convertir({ equipo, ...fila }: FilaTicket): Ticket {
   return {
     ...fila,
-    responsableId: categoriaPorId(fila.categoriaId ?? "")?.responsableId ?? null,
+    responsable: equipo?.responsable ?? null,
     responsableUuid: equipo?.responsable_id ?? null,
   };
 }

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { usuarioPorId } from "../catalogo.ts";
+import { nombreEquipo, type Usuario } from "../catalogo.ts";
 import { cliente } from "./supabase.ts";
 
 export async function sesion(escribir = false) {
@@ -38,11 +38,12 @@ export async function borrarUsuario() {
   if (error) throw new Error("No se pudo cerrar la sesión. Inténtalo de nuevo.");
 }
 
-async function perfil(db: Awaited<ReturnType<typeof sesion>>, id: string) {
-  const { data, error } = await db.from("profiles").select("codigo,rol,nombre").eq("id", id).maybeSingle();
+async function perfil(db: Awaited<ReturnType<typeof sesion>>, id: string): Promise<Usuario | undefined> {
+  const { data, error } = await db.from("profiles")
+    .select("codigo,rol,nombre,equipos:categories!categories_responsable_id_fkey(nombre)")
+    .eq("id", id).maybeSingle();
   if (error) throw error;
-  if (!data) return undefined;
-  const usuario = usuarioPorId(data.codigo);
-  if (!usuario || usuario.rol !== data.rol) return undefined;
-  return { ...usuario, uuid: id };
+  if (!data || !["administrador", "responsable"].includes(data.rol)) return undefined;
+  return { id: data.codigo, uuid: id, rol: data.rol, nombre: data.nombre,
+    equipo: nombreEquipo(data.rol, data.equipos) };
 }

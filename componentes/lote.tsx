@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { usuarioPorId } from "../lib/catalogo.ts";
 import { clasificarPendiente } from "../lib/server/acciones.ts";
 
 type Correo = { id: string; nombre: string };
@@ -28,9 +27,9 @@ export function Lote({ tickets }: { tickets: Correo[] }) {
         let fila: Resultado;
         try {
           const respuesta = await clasificarPendiente(ticket.id);
-          const persona = usuarioPorId(respuesta.responsable ?? "");
+          const persona = respuesta.responsable;
           fila = { ...ticket, asignado: !!persona,
-            detalle: persona?.nombre ?? respuesta.error ?? "Sin asignar" };
+            detalle: persona ?? respuesta.error ?? "Sin asignar" };
         } catch {
           fila = { ...ticket, asignado: false, detalle: "No se pudo confirmar. Revisa el ticket." };
         }

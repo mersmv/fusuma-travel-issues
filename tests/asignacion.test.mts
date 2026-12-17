@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { categoriaPorNombre, convieneRevisar } from "../lib/catalogo.ts";
+import { categoriaPorNombre, convieneRevisar, nombreEquipo } from "../lib/catalogo.ts";
 
-test("el responsable sale del catálogo, no de un nombre escrito en la llamada", () => {
-  assert.equal(categoriaPorNombre("Incidencias en destino")?.responsableId, "irene");
-  assert.equal(categoriaPorNombre("Reservas y modificaciones")?.responsableId, "lucia");
-  assert.equal(categoriaPorNombre("Facturación y pagos")?.responsableId, "marc");
-  assert.equal(categoriaPorNombre("Acceso y soporte técnico")?.responsableId, "dani");
+test("el clasificador resuelve categorías sin fijar personas", () => {
+  assert.equal(categoriaPorNombre("Reservas y modificaciones")?.id, "reservas");
   assert.equal(categoriaPorNombre("Otros"), undefined);
+});
+
+test("el equipo se actualiza al recibir o perder categorías", () => {
+  const equipos = [{ nombre: "Reservas" }, { nombre: "Facturación" }];
+  assert.equal(nombreEquipo("responsable", equipos), "Facturación · Reservas");
+  assert.equal(nombreEquipo("responsable", []), "Sin categorías asignadas");
+  assert.equal(nombreEquipo("administrador", []), "Administración");
 });
 
 test("una confianza baja se puede revisar y no es un fallo del esquema", () => {
