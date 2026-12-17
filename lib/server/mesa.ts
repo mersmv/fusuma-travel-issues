@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { categoriaPorNombre, categoriaPorId, type Estado } from "../catalogo.ts";
 import { sesion } from "./sesion.ts";
+
 export type Ticket = {
   id: string;
   externalId: string | null;
@@ -16,6 +17,7 @@ export type Ticket = {
   confianza: number | null;
   motivo: string | null;
   responsableId: string | null;
+  responsableUuid: string | null;
   errorClasificacion: string | null;
 };
 
@@ -30,23 +32,33 @@ export type Suceso = {
 
 const campos = `id,externalId:external_id,origen,receivedAt:received_at,
   fromName:from_name,fromEmail:from_email,subject,body,estado,categoriaId:categoria_id,
-  categoriaSugeridaId:categoria_sugerida_id,confianza,motivo,errorClasificacion:error_clasificacion`;
+  categoriaSugeridaId:categoria_sugerida_id,confianza,motivo,errorClasificacion:error_clasificacion,
+  equipo:categories!tickets_categoria_id_fkey(responsable_id)`;
 
-function convertir(fila: Omit<Ticket, "responsableId">): Ticket {
-  return { ...fila, responsableId: categoriaPorId(fila.categoriaId ?? "")?.responsableId ?? null };
+type FilaTicket = Omit<Ticket, "responsableId" | "responsableUuid"> & {
+  equipo: { responsable_id: string } | null;
+};
+
+function convertir({ equipo, ...fila }: FilaTicket): Ticket {
+  return {
+    ...fila,
+    responsableId: categoriaPorId(fila.categoriaId ?? "")?.responsableId ?? null,
+    responsableUuid: equipo?.responsable_id ?? null,
+  };
 }
 
 export const leerMesa = cache(async () => {
   const db = await sesion();
   const { data } = await db.from("tickets").select(campos)
-    .order("received_at", { ascending: false }).throwOnError();
+    .order("received_at", { ascending: false }).overrideTypes<FilaTicket[], { merge: false }>().throwOnError();
   return { tickets: data.map(convertir) };
 });
 
 export async function ticketPorId(id: string) {
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return null;
   const db = await sesion();
-  const { data } = await db.from("tickets").select(campos).eq("id", id).maybeSingle().throwOnError();
+  const { data } = await db.from("tickets").select(campos).eq("id", id)
+    .maybeSingle().overrideTypes<FilaTicket | null, { merge: false }>().throwOnError();
   return data && convertir(data);
 }
 

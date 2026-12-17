@@ -11,9 +11,8 @@ import {
   tonoAvatar,
   tonoEstado,
   usuarioPorId,
-  type Estado,
 } from "../../lib/catalogo.ts";
-import { alta, clasificarCinco, importar, salir } from "../../lib/server/acciones.ts";
+import { alta, clasificarCinco, importar } from "../../lib/server/acciones.ts";
 import { leerMesa, type Ticket } from "../../lib/server/mesa.ts";
 import { leerUsuario } from "../../lib/server/sesion.ts";
 
@@ -65,11 +64,11 @@ export default async function Admin({
   const vista = ["sin-clasificar", "dudosos"].includes(parametros.vista ?? "") ? parametros.vista! : "todos";
   const responsable = parametros.responsable ?? "";
   const categoria = parametros.categoria ?? "";
-  const estado = estados.some((item) => item.id === parametros.estado) ? (parametros.estado as Estado) : "";
+  const estado = estados.find(item => item.id === parametros.estado)?.id ?? "";
   const consulta = (parametros.q ?? "").trim().toLowerCase();
   const orden = parametros.orden === "asc" ? "asc" : "desc";
   const modo = parametros.modo === "tablero" ? "tablero" : "lista";
-  const mesa = (await leerMesa());
+  const mesa = await leerMesa();
   const base = mesa.tickets.filter((ticket) => {
     if (!coincideVista(ticket, vista)) return false;
     if (responsable === "ninguno" && ticket.responsableId) return false;
@@ -84,7 +83,7 @@ export default async function Admin({
     orden === "asc" ? a.receivedAt.localeCompare(b.receivedAt) : b.receivedAt.localeCompare(a.receivedAt),
   );
   const paginas = Math.max(1, Math.ceil(ordenados.length / porPagina));
-  const pagina = Math.min(Math.max(1, Number(parametros.pagina ?? "1") || 1), paginas);
+  const pagina = Math.min(Math.max(1, Math.trunc(Number(parametros.pagina ?? "1")) || 1), paginas);
   const visibles = modo === "lista" ? ordenados.slice((pagina - 1) * porPagina, pagina * porPagina) : ordenados;
   const aviso = parametros.aviso ? avisos[parametros.aviso] : undefined;
   const clasificados = mesa.tickets.filter((ticket) => ticket.categoriaId);
@@ -110,17 +109,6 @@ export default async function Admin({
 
   return (
     <Marco usuario={usuario} activo={vista} responsable={responsable} categoria={categoria}>
-      <header className="flex h-[68px] items-center justify-between border-b border-line px-4 text-[13px] text-[#676e87] lg:px-[3.2%]">
-        <p className="pl-12 lg:pl-0">
-          Nomadia Travel <span className="px-2">/</span>
-          <span className="font-medium text-[#373951]">Administración</span>
-        </p>
-        <form action={salir}>
-          <button className="min-h-11" type="submit">
-            Cerrar sesión
-          </button>
-        </form>
-      </header>
       <div className="px-4 py-7 lg:px-[3.2%]">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="flex items-center gap-3 text-[30px] font-bold tracking-[-1.2px]">
@@ -341,4 +329,3 @@ export default async function Admin({
     </Marco>
   );
 }
-

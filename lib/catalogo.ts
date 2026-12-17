@@ -11,11 +11,11 @@ export type Estado = (typeof estados)[number]["id"];
 export type Rol = "administrador" | "responsable";
 
 export const usuarios = [
-  { id: "nora", nombre: "Mercedes Sierra", rol: "administrador" as const, equipo: "Administración" },
-  { id: "lucia", nombre: "Lucía Ferrer", rol: "responsable" as const, equipo: "Reservas y modificaciones" },
-  { id: "marc", nombre: "Marc Oliver", rol: "responsable" as const, equipo: "Facturación y pagos" },
-  { id: "irene", nombre: "Irene Salas", rol: "responsable" as const, equipo: "Incidencias en destino" },
-  { id: "dani", nombre: "Dani Pons", rol: "responsable" as const, equipo: "Acceso y soporte técnico" },
+  { id: "mercedes", nombre: "Mercedes Sierra", rol: "administrador", equipo: "Administración" },
+  { id: "lucia", nombre: "Lucía Ferrer", rol: "responsable", equipo: "Reservas y modificaciones" },
+  { id: "marc", nombre: "Marc Oliver", rol: "responsable", equipo: "Facturación y pagos" },
+  { id: "irene", nombre: "Irene Salas", rol: "responsable", equipo: "Incidencias en destino" },
+  { id: "dani", nombre: "Dani Pons", rol: "responsable", equipo: "Acceso y soporte técnico" },
 ] as const;
 
 export type Usuario = (typeof usuarios)[number];
@@ -54,7 +54,7 @@ export const tonoAvatar: Record<string, string> = {
   marc: "bg-[#fff1dc] text-[#b15b1b]",
   irene: "bg-[#e5f6ee] text-[#1f8a4c]",
   dani: "bg-[#e7f0ff] text-[#2f6fed]",
-  nora: "bg-[#eeecff] text-[#4e40c9]",
+  mercedes: "bg-[#eeecff] text-[#4e40c9]",
 };
 
 export const tonoEstado: Record<Estado, string> = {

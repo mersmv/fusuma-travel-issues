@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import correos from "../../emails.json" with { type: "json" };
-import { type Estado } from "../catalogo.ts";
+import { estados } from "../catalogo.ts";
 import { clasificar } from "./clasificar.mts";
 import {
   cambiarEstado,
@@ -28,6 +28,11 @@ const exigir = async () => {
   return usuario;
 };
 
+async function exigirAdministracion() {
+  const usuario = await exigir();
+  if (usuario.rol !== "administrador") redirect("/tablero");
+}
+
 const mensajeDeFallo = (error: unknown) => {
   if (!(error instanceof Error)) return "La llamada al modelo ha fallado.";
   const estado = "statusCode" in error ? Number(error.statusCode) : 0;
@@ -46,16 +51,12 @@ const clasificarUno = async (ticketId: string) => {
     return;
   }
 
-  try {
-    const { resultado } = await clasificar({ subject: ticket.subject, body: ticket.body });
-    if (!resultado) {
-      await guardarClasificacion(ticketId, null, "El modelo no devolvió una ficha válida.");
-      return;
-    }
-    await guardarClasificacion(ticketId, resultado, null);
-  } catch (error) {
-    await guardarClasificacion(ticketId, null, mensajeDeFallo(error));
+  const respuesta = await clasificar(ticket).catch(error => ({ error: mensajeDeFallo(error) }));
+  if ("error" in respuesta) {
+    await guardarClasificacion(ticketId, null, respuesta.error);
+    return;
   }
+  await guardarClasificacion(ticketId, respuesta.resultado, null);
 };
 
 export const entrar = async (formData: FormData) => {
@@ -72,16 +73,14 @@ export const salir = async () => {
 };
 
 export const importar = async () => {
-  const usuario = await exigir();
-  if (usuario.rol !== "administrador") redirect("/tablero");
+  await exigirAdministracion();
   const { anadidos } = await importarCorreos(correos);
   refrescar();
   redirect(anadidos === 0 ? "/admin?aviso=ya-importados" : "/admin?aviso=importados");
 };
 
 export const clasificarTicket = async (formData: FormData) => {
-  const usuario = await exigir();
-  if (usuario.rol !== "administrador") redirect("/tablero");
+  await exigirAdministracion();
   const ticketId = String(formData.get("ticketId") ?? "");
   await clasificarUno(ticketId);
   refrescar(ticketId);
@@ -89,8 +88,7 @@ export const clasificarTicket = async (formData: FormData) => {
 };
 
 export const clasificarCinco = async () => {
-  const usuario = await exigir();
-  if (usuario.rol !== "administrador") redirect("/tablero");
+  await exigirAdministracion();
   const lote = await pendientes(5);
   for (const ticket of lote) {
     await clasificarUno(ticket.id);
@@ -102,12 +100,12 @@ export const clasificarCinco = async () => {
 export const mover = async (formData: FormData) => {
   const usuario = await exigir();
   const ticketId = String(formData.get("ticketId") ?? "");
-  const estado = String(formData.get("estado") ?? "") as Estado;
+  const estado = estados.find(item => item.id === formData.get("estado"))?.id;
   const ticket = await ticketPorId(ticketId);
   if (!ticket) redirect("/tablero");
-  const esSuyo = ticket.responsableId === usuario.id;
+  const esSuyo = ticket.responsableUuid === usuario.uuid;
   if (usuario.rol !== "administrador" && !esSuyo) redirect("/tablero");
-  if (estado === "nuevo" || estado === "en_curso" || estado === "esperando" || estado === "resuelto") {
+  if (estado && estado !== ticket.estado) {
     await cambiarEstado(ticketId, estado);
   }
   refrescar(ticketId);
@@ -115,8 +113,7 @@ export const mover = async (formData: FormData) => {
 };
 
 export const corregir = async (formData: FormData) => {
-  const usuario = await exigir();
-  if (usuario.rol !== "administrador") redirect("/tablero");
+  await exigirAdministracion();
   const ticketId = String(formData.get("ticketId") ?? "");
   const categoriaId = String(formData.get("categoriaId") ?? "");
   await corregirCategoria(ticketId, categoriaId);
@@ -125,8 +122,7 @@ export const corregir = async (formData: FormData) => {
 };
 
 export const alta = async (formData: FormData) => {
-  const usuario = await exigir();
-  if (usuario.rol !== "administrador") redirect("/tablero");
+  await exigirAdministracion();
   const fromName = String(formData.get("fromName") ?? "").trim();
   const fromEmail = String(formData.get("fromEmail") ?? "").trim();
   const subject = String(formData.get("subject") ?? "").trim();
@@ -137,4 +133,3 @@ export const alta = async (formData: FormData) => {
   refrescar(ticket.id);
   redirect(`/tickets/${ticket.id}`);
 };
-

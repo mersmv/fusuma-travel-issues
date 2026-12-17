@@ -41,7 +41,8 @@ export async function borrarUsuario() {
 async function perfil(db: Awaited<ReturnType<typeof sesion>>, id: string) {
   const { data, error } = await db.from("profiles").select("codigo,rol,nombre").eq("id", id).maybeSingle();
   if (error) throw error;
-  const usuario = data && usuarioPorId(data.codigo);
+  if (!data) return undefined;
+  const usuario = usuarioPorId(data.codigo);
   if (!usuario || usuario.rol !== data.rol) return undefined;
-  return usuario;
+  return { ...usuario, uuid: id };
 }

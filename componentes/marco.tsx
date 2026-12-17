@@ -1,8 +1,10 @@
+import { salir } from "../lib/server/acciones.ts";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   convieneRevisar,
   estados,
+  usuarios,
   iniciales,
   tonoAvatar,
   type Usuario,
@@ -34,7 +36,7 @@ export const Marco = async ({
   children: ReactNode;
 }) => {
   const esAdmin = usuario.rol === "administrador";
-  const tickets = (await leerMesa()).tickets.filter((ticket) => esAdmin || ticket.responsableId === usuario.id);
+  const { tickets } = await leerMesa();
   const consulta = (vista: string) => {
     const parametros = new URLSearchParams();
     if (vista && vista !== "todos") parametros.set("vista", vista);
@@ -73,14 +75,7 @@ export const Marco = async ({
           cuenta: cuentaEstado(tickets, estado.id),
         })),
       ];
-  const responsables = esAdmin
-    ? [
-        { id: "lucia", nombre: "Lucía Ferrer" },
-        { id: "marc", nombre: "Marc Oliver" },
-        { id: "irene", nombre: "Irene Salas" },
-        { id: "dani", nombre: "Dani Pons" },
-      ]
-    : [];
+  const responsables = usuarios.filter(persona => persona.rol === "responsable");
 
   return (
     <div className="min-h-screen bg-white text-ink">
@@ -122,7 +117,7 @@ export const Marco = async ({
               );
             })}
           </nav>
-          {responsables.length > 0 ? (
+          {esAdmin ? (
             <>
               <p className="mt-5 px-3 pb-2 text-[10.5px] font-bold tracking-[1.3px] text-[#7a7f9b] uppercase">
                 Responsables
@@ -163,7 +158,20 @@ export const Marco = async ({
           </span>
         </div>
       </aside>
-      <div className="min-w-0 lg:pl-[238px]">{children}</div>
+      <div className="min-w-0 lg:pl-[238px]">
+        <header className="flex h-[68px] items-center justify-between border-b border-line px-4 text-[13px] text-[#676e87] lg:px-[3.2%]">
+          <p className="pl-12 lg:pl-0">
+            Nomadia Travel <span className="px-2">/</span>
+            <Link href={esAdmin ? "/admin" : "/tablero"} className="font-medium text-[#373951]">
+              {usuario.equipo}
+            </Link>
+          </p>
+          <form action={salir}>
+            <button className="min-h-11" type="submit">Cerrar sesión</button>
+          </form>
+        </header>
+        <main>{children}</main>
+      </div>
     </div>
   );
 };
@@ -175,4 +183,3 @@ const consultaPersona = (persona: string, activo: string | undefined, categoria:
   if (categoria) parametros.set("categoria", categoria);
   return `/admin?${parametros.toString()}`;
 };
-

@@ -7,4 +7,4 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store
-/Prueba tecnica Fusuma - Mesa de soporte.pdf
+supabase/.temp/

@@ -5,12 +5,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "leer": "node --experimental-strip-types scripts/leer-correos.mts",
     "typecheck": "tsc --noEmit",
-    "clasificar": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/clasificar.mts",
-    "supabase:comprobar": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/comprobar-supabase.mts",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
-    "prebuild": "node scripts/verificar-build.mjs"
+    "test:auth": "node --experimental-strip-types --env-file=.env.local scripts/probar-auth.mts",
+    "test:rutas": "node --experimental-strip-types scripts/probar-rutas.mts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

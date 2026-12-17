@@ -29,7 +29,7 @@ Estima tu confianza de 0 a 1 y redúcela si faltan datos o hay ambigüedad.
 `;
 
 export async function clasificar({ subject, body }: { subject: string; body: string }) {
-  const { output, usage } = await generateText({
+  const { output } = await generateText({
     model: "google/gemini-2.5-flash-lite",
     system: instrucciones,
     prompt: JSON.stringify({ subject, body }),
@@ -38,5 +38,5 @@ export async function clasificar({ subject, body }: { subject: string; body: str
     abortSignal: AbortSignal.timeout(30_000),
   });
 
-  return { resultado: output, uso: usage };
+  return { resultado: output };
 }

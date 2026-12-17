@@ -14,7 +14,7 @@ import {
   usuarioPorId,
 } from "../../../lib/catalogo.ts";
 import { confianzaLegible, fechaLegible } from "../../../lib/fecha.ts";
-import { clasificarTicket, corregir, mover, salir } from "../../../lib/server/acciones.ts";
+import { clasificarTicket, corregir, mover } from "../../../lib/server/acciones.ts";
 import { sucesosDe, ticketPorId } from "../../../lib/server/mesa.ts";
 import { leerUsuario } from "../../../lib/server/sesion.ts";
 
@@ -27,7 +27,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
   if (!ticket) notFound();
 
   const esAdmin = usuario.rol === "administrador";
-  const esSuyo = ticket.responsableId === usuario.id;
+  const esSuyo = ticket.responsableUuid === usuario.uuid;
   if (!esAdmin && !esSuyo) redirect("/tablero");
 
   const categoria = categoriaPorId(ticket.categoriaId ?? "");
@@ -40,19 +40,6 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
 
   return (
     <Marco usuario={usuario} activo={activo}>
-      <header className="flex h-[68px] items-center justify-between border-b border-line px-4 text-[13px] text-[#676e87] lg:px-[3.2%]">
-        <p className="pl-12 lg:pl-0">
-          Nomadia Travel <span className="px-2">/</span>
-          <Link href={vuelta} className="font-medium text-[#373951]">
-            {esAdmin ? "Administración" : usuario.equipo}
-          </Link>
-        </p>
-        <form action={salir}>
-          <button className="min-h-11" type="submit">
-            Cerrar sesión
-          </button>
-        </form>
-      </header>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_535px]">
         <article className="px-4 py-7 lg:px-[4%]">
           <Link href={vuelta} className="text-sm text-mute">
@@ -167,7 +154,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
                   <li key={suceso.id} className="py-3 text-sm">
                     <p>{suceso.detalle}</p>
                     <p className="mt-1 text-mute">
-                      {usuarioPorId(suceso.actorId)?.nombre ?? "Mesa"} · {fechaLegible(suceso.at)}
+                      {suceso.actorId === usuario.uuid ? usuario.nombre : "Equipo de soporte"} · {fechaLegible(suceso.at)}
                     </p>
                   </li>
                 ))}
@@ -179,4 +166,3 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
     </Marco>
   );
 }
-
