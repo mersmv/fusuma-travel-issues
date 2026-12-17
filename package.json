@@ -1,0 +1,27 @@
+{
+  "name": "mesa-de-soporte",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "leer": "node --experimental-strip-types scripts/leer-correos.mts",
+    "typecheck": "tsc --noEmit",
+    "clasificar": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/clasificar.mts",
+    "test": "node --experimental-strip-types --test tests/*.test.mts",
+    "prebuild": "node scripts/verificar-build.mjs"
+  },
+  "dependencies": {
+    "ai": "^7.1.10",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}
