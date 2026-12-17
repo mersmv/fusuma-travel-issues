@@ -97,18 +97,25 @@ export const clasificarCinco = async () => {
   redirect(lote.length === 0 ? "/admin?aviso=nada-pendiente" : "/admin?aviso=lote");
 };
 
-export const mover = async (formData: FormData) => {
+export async function moverEnTablero(ticketId: string, destino: string, anterior?: string) {
   const usuario = await exigir();
-  const ticketId = String(formData.get("ticketId") ?? "");
-  const estado = estados.find(item => item.id === formData.get("estado"))?.id;
+  const estado = estados.find(item => item.id === destino)?.id;
+  if (!estado || typeof ticketId !== "string") return false;
   const ticket = await ticketPorId(ticketId);
-  if (!ticket) redirect("/tablero");
+  if (!ticket) return false;
   const esSuyo = ticket.responsableUuid === usuario.uuid;
-  if (usuario.rol !== "administrador" && !esSuyo) redirect("/tablero");
-  if (estado && estado !== ticket.estado) {
-    await cambiarEstado(ticketId, estado);
-  }
+  if (usuario.rol !== "administrador" && !esSuyo) return false;
+  const guardado = estado === ticket.estado ||
+    ((anterior === undefined || anterior === ticket.estado) &&
+      await cambiarEstado(ticketId, estado, ticket.estado));
   refrescar(ticketId);
+  return guardado;
+}
+
+export const mover = async (formData: FormData) => {
+  const ticketId = String(formData.get("ticketId") ?? "");
+  const guardado = await moverEnTablero(ticketId, String(formData.get("estado") ?? ""));
+  if (!guardado) redirect("/tablero");
   redirect(`/tickets/${ticketId}`);
 };
 

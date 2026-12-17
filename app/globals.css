@@ -31,3 +31,106 @@ textarea:focus-visible {
   outline: 2px solid #7366ff;
   outline-offset: 2px;
 }
+
+:where(a[href], button, select, summary, label[for], [role="button"], input[type="checkbox"]) {
+  cursor: pointer;
+}
+button:disabled, select:disabled { cursor: wait; }
+button:hover:not(:disabled), a.bg-brand:hover { filter: brightness(.9); }
+.mesa {
+  background: #edf0f7;
+  --color-brand: #5040c8;
+  --color-mute: #505b75;
+  --color-line: #cdd4e4;
+}
+.mesa aside { background: #202441; color: white; border: 0; }
+.mesa aside > a .text-brand { color: #a59aff; }
+.mesa aside nav a { color: #e6e9ff; margin-bottom: 3px; }
+.mesa aside nav a:hover { background: #363c64; }
+.mesa aside nav a[aria-current] { background: #5a4bd9; color: white; }
+.mesa aside nav a > span:last-child { color: #d3d8f3; font-variant-numeric: tabular-nums; }
+.mesa aside p, .mesa aside .text-mute { color: #bac3e0; }
+.mesa aside > div:last-child { background: #181c35; border-color: #3b4063; }
+.mesa header { background: white; color: #505b75; height: 60px; }
+.mesa header button { font-weight: 600; color: #4936b5; }
+.mesa header button:hover, .mesa header a:hover { text-decoration: underline; }
+.mesa h1 > span { background: #dadff0; color: #384365; }
+.mesa main :is(input:not([type=hidden]),textarea,select) { background-color: white; }
+.mesa main :is(select,button,a):focus-visible { outline: 3px solid #6254ea; }
+.filtros :is(label,button,select) { background: white; border-color: #bbc5db; color: #313e5d; }
+.filtros :is(label:focus-within,button:hover,select:hover) { border-color: #5549d0; }
+.filtros input::placeholder { color: #596584; }
+.selector-vista { padding: 4px; background: #d7ddee; border-radius: 11px; }
+.selector-vista a { display:flex; align-items:center; gap:8px; color:#34405f; padding:6px 12px; font-size:14px; font-weight:650; border-radius:8px; }
+.selector-vista svg { width:15px; height:15px; }
+.selector-vista a:hover { background:#edf0ff; }
+.selector-vista a[aria-current] { background:#373073; color:white; box-shadow:0 2px 5px #17133930; }
+.pendientes { display:flex; align-items:center; gap:12px; width:fit-content; margin-top:16px; font-size:14px; color:#414b66; }
+.pendientes strong { font-weight:500; }
+.pendientes span { color:var(--color-brand); font-weight:600; }
+.pendientes:hover span { text-decoration:underline; }
+[data-estado=nuevo] { --acento:#4936b7; --fondo:#e1ddfa; }
+[data-estado=en_curso] { --acento:#17579c; --fondo:#d7e8fb; }
+[data-estado=esperando] { --acento:#894309; --fondo:#fbe7c9; }
+[data-estado=resuelto] { --acento:#09634e; --fondo:#ceece3; }
+.indicador { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-radius:8px; color:#36405a; }
+.indicador:hover { background:#e1e6f0; }
+.indicador[aria-current] { background:var(--fondo); color:var(--acento); outline:1px solid currentColor; }
+.kanban .columna { background:var(--fondo); min-height:clamp(240px,38vh,520px);  }
+.columna h2 { color:var(--acento); font-weight:600; }
+.columna[data-sobre=true] { outline:3px solid var(--acento); box-shadow:inset 0 0 0 3px white; }
+.vacia { padding:24px 8px; text-align:center; font-size:14px; color:var(--acento); }
+.ficha { border-color:transparent; box-shadow:0 2px 6px #18224717; overflow-wrap:anywhere; }
+.ficha:hover { border-color:var(--acento); box-shadow:0 4px 12px #18224724; }
+.ficha .agarre:hover { color:var(--acento); }
+.estado-ticket {
+  position:relative;
+  width:fit-content;
+  max-width:calc(100% - 24px);
+  margin:8px 12px 12px;
+  color:var(--acento);
+}
+.mesa main .estado-ticket select {
+  appearance:none;
+  field-sizing:content;
+  max-width:100%;
+  padding:7px 34px 7px 12px;
+  border-radius:999px;
+  background:var(--fondo);
+  color:inherit;
+  font-size:13px;
+  font-weight:600;
+}
+.estado-ticket svg {
+  position:absolute;
+  right:5px;
+  top:50%;
+  transform:translateY(-50%);
+  pointer-events:none;
+  border-radius:50%;
+  background:#ffffffb3;
+  padding:3px;
+  width:24px;
+  height:24px;
+}
+.estado-ticket select:hover { box-shadow:inset 0 0 0 1px currentColor; }
+@supports (appearance:base-select) {
+  .mesa main .estado-ticket select, .estado-ticket select::picker(select) { appearance:base-select; }
+  .estado-ticket select::picker-icon { display:none; }
+  .estado-ticket select::picker(select) {
+    margin-block:4px;
+    padding:4px;
+    border:1px solid var(--color-line);
+    border-radius:16px;
+    box-shadow:0 6px 20px #18224720;
+    background:white;
+  }
+  .estado-ticket option { cursor:pointer; padding:8px 12px; border-radius:12px; color:#303951; }
+  .estado-ticket option:checked { background:var(--fondo); color:var(--acento); }
+  .estado-ticket option:is(:hover,:focus-visible) { background:#edf0f7; }
+}
+@media(max-width:767px) {
+  .kanban .columna { min-height:140px; }
+  .indicador { padding:8px; }
+  .mesa header p { font-size:12px; max-width:68%; }
+}

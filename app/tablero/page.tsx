@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SelectorVista } from "../../componentes/selector-vista.tsx";
 import { Kanban } from "../../componentes/kanban.tsx";
 import { Marco } from "../../componentes/marco.tsx";
 import { convieneRevisar, estados, nombreEstado, tonoEstado } from "../../lib/catalogo.ts";
@@ -10,7 +11,7 @@ import { leerUsuario } from "../../lib/server/sesion.ts";
 export default async function Tablero({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string }>;
+  searchParams: Promise<{ estado?: string; modo?: string }>;
 }) {
   const usuario = await leerUsuario();
   if (!usuario) redirect("/");
@@ -18,6 +19,7 @@ export default async function Tablero({
 
   const parametros = await searchParams;
   const estadoActivo = estados.find((estado) => estado.id === parametros.estado);
+  const lista = parametros.modo === "lista" || !!estadoActivo;
   const { tickets: propios } = await leerMesa();
   const visibles = estadoActivo ? propios.filter(ticket => ticket.estado === estadoActivo.id) : propios;
 
@@ -30,15 +32,18 @@ export default async function Tablero({
             {visibles.length}
           </span>
         </h1>
-        <p className="mt-2 text-sm text-mute">Solo ves los tickets de {usuario.nombre}.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-mute">{usuario.equipo}</p>
+          <SelectorVista lista={lista} tableroHref="/tablero" listaHref="/tablero?modo=lista" />
+        </div>
         {propios.length === 0 ? (
           <p className="mt-8 text-mute">
-            Todavía no hay tickets en tu nombre. Cuando administración clasifique un correo de tu categoría, aparecerá en Nuevo.
+            Aún no tienes tickets asignados.
           </p>
-        ) : estadoActivo ? (
-          <ul className="mt-6 overflow-hidden rounded-[13px] border border-line">
+        ) : lista ? (
+          <ul className="mt-6 bg-white overflow-hidden rounded-[13px] border border-line">
             {visibles.length === 0 ? (
-              <li className="px-5 py-10 text-mute">Nada en {nombreEstado(estadoActivo.id)}.</li>
+              <li className="px-5 py-10 text-mute">No hay tickets en esta vista.</li>
             ) : (
               visibles.map((ticket) => (
                   <li key={ticket.id} className="border-t border-line first:border-t-0">

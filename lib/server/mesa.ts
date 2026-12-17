@@ -118,7 +118,12 @@ export async function pendientes(limite: number) {
   return data;
 }
 
-export const cambiarEstado = (id: string, estado: Estado) => actualizar(id, { estado });
+export async function cambiarEstado(id: string, estado: Estado, anterior: Estado) {
+  const db = await sesion();
+  const { data } = await db.from("tickets").update({ estado })
+    .eq("id", id).eq("estado", anterior).select("id").maybeSingle().throwOnError();
+  return Boolean(data);
+}
 
 export async function corregirCategoria(id: string, categoriaId: string) {
   if (categoriaPorId(categoriaId)) {

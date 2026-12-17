@@ -78,7 +78,7 @@ export const Marco = async ({
   const responsables = usuarios.filter(persona => persona.rol === "responsable");
 
   return (
-    <div className="min-h-screen bg-white text-ink">
+    <div className="mesa min-h-screen text-ink">
       <input id="menu-nomadia" type="checkbox" className="peer hidden" />
       <label
         htmlFor="menu-nomadia"
@@ -87,17 +87,14 @@ export const Marco = async ({
         Menú
       </label>
       <aside className="fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto border-r border-[#e6e5f4] bg-rail peer-checked:flex lg:flex">
-        <Link href={esAdmin ? "/admin" : "/tablero"} className="flex items-center gap-2 px-6 pt-7 pb-6 text-[25px] font-extrabold tracking-[-1.2px]">
+        <Link href={esAdmin ? "/admin" : "/tablero"} className="flex items-center gap-2 px-7 pt-16 lg:pt-6 pb-6 text-[25px] font-semibold tracking-[-1.2px]">
           <img src="/marca/nomadia.svg" alt="" className="h-8 w-8" />
           <span>Nomadia<span className="text-brand">.</span></span>
         </Link>
         <div className="px-4">
-          <p className="px-3 pb-2 text-[10.5px] font-bold tracking-[1.3px] text-[#7a7f9b] uppercase">
-            {esAdmin ? "Mesa de soporte" : usuario.equipo}
-          </p>
           <nav className="grid" aria-label="Vistas">
             {entradas.map((entrada) => {
-              const seleccionada = entrada.id === (activo ?? "todos");
+              const seleccionada = !responsable && entrada.id === (activo ?? "todos");
               return (
                 <Link
                   key={entrada.id}
@@ -105,12 +102,12 @@ export const Marco = async ({
                   aria-current={seleccionada ? "page" : undefined}
                   className={
                     seleccionada
-                      ? "flex h-[42px] items-center rounded-[9px] bg-[#e5e3fc] px-3 text-[13.5px] font-semibold text-[#4e40c9]"
-                      : "flex h-[42px] items-center rounded-[9px] px-3 text-[13.5px] text-[#4f536b] hover:bg-[#ebebf9]"
+                      ? "flex h-10 items-center rounded-[9px] bg-[#e5e3fc] px-3 text-sm font-semibold text-[#4e40c9]"
+                      : "flex h-10 items-center rounded-[9px] px-3 text-sm text-[#4f536b] hover:bg-[#ebebf9]"
                   }
                 >
                   <span className="min-w-0 flex-1 truncate">{entrada.nombre}</span>
-                  <span className={seleccionada ? "rounded-md bg-white px-1.5 text-xs" : "text-xs text-[#777b97]"}>
+                  <span className="text-sm tabular-nums">
                     {entrada.cuenta}
                   </span>
                 </Link>
@@ -119,7 +116,7 @@ export const Marco = async ({
           </nav>
           {esAdmin ? (
             <>
-              <p className="mt-5 px-3 pb-2 text-[10.5px] font-bold tracking-[1.3px] text-[#7a7f9b] uppercase">
+              <p className="mt-6 px-3 pb-2 text-sm font-medium">
                 Responsables
               </p>
               <nav className="grid" aria-label="Responsables">
@@ -133,13 +130,13 @@ export const Marco = async ({
                       aria-current={seleccionada ? "page" : undefined}
                       className={
                         seleccionada
-                          ? "flex h-[42px] items-center gap-2 rounded-[9px] bg-[#e5e3fc] px-3 text-[13.5px] font-semibold text-[#4e40c9]"
-                          : "flex h-[42px] items-center gap-2 rounded-[9px] px-3 text-[13.5px] text-[#4f536b] hover:bg-[#ebebf9]"
+                          ? "flex h-10 items-center gap-2 rounded-[9px] bg-[#e5e3fc] px-3 text-sm font-semibold text-[#4e40c9]"
+                          : "flex h-10 items-center gap-2 rounded-[9px] px-3 text-sm text-[#4f536b] hover:bg-[#ebebf9]"
                       }
                     >
                       <Avatar id={persona.id} nombre={persona.nombre} />
                       <span className="min-w-0 flex-1 truncate">{persona.nombre}</span>
-                      <span className="text-xs text-[#777b97]">{cuenta}</span>
+                      <span className="text-sm tabular-nums">{cuenta}</span>
                     </Link>
                   );
                 })}
@@ -147,10 +144,7 @@ export const Marco = async ({
             </>
           ) : null}
         </div>
-        <div className="mt-auto min-h-24 overflow-hidden">
-          <img src="/marca/paisaje.svg" alt="" className="h-28 w-full object-cover object-bottom" />
-        </div>
-        <div className="flex items-center gap-3 border-t border-[#e3e3f1] bg-rail px-5 py-4">
+        <div className="mt-auto flex items-center gap-2 border-t border-[#e3e3f1] bg-rail px-7 py-4">
           <Avatar id={usuario.id} nombre={usuario.nombre} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{usuario.nombre}</span>

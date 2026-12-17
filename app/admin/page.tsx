@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SelectorVista } from "../../componentes/selector-vista.tsx";
 import { Kanban } from "../../componentes/kanban.tsx";
 import { Marco } from "../../componentes/marco.tsx";
 import {
@@ -67,7 +68,8 @@ export default async function Admin({
   const estado = estados.find(item => item.id === parametros.estado)?.id ?? "";
   const consulta = (parametros.q ?? "").trim().toLowerCase();
   const orden = parametros.orden === "asc" ? "asc" : "desc";
-  const modo = parametros.modo === "tablero" ? "tablero" : "lista";
+  const soloLista = vista === "sin-clasificar" || responsable === "ninguno";
+  const modo = soloLista || parametros.modo === "lista" ? "lista" : "tablero";
   const mesa = await leerMesa();
   const base = mesa.tickets.filter((ticket) => {
     if (!coincideVista(ticket, vista)) return false;
@@ -82,6 +84,7 @@ export default async function Admin({
   const ordenados = [...base].sort((a, b) =>
     orden === "asc" ? a.receivedAt.localeCompare(b.receivedAt) : b.receivedAt.localeCompare(a.receivedAt),
   );
+  const pendientes = ordenados.filter(ticket => !ticket.categoriaId).length;
   const paginas = Math.max(1, Math.ceil(ordenados.length / porPagina));
   const pagina = Math.min(Math.max(1, Math.trunc(Number(parametros.pagina ?? "1")) || 1), paginas);
   const visibles = modo === "lista" ? ordenados.slice((pagina - 1) * porPagina, pagina * porPagina) : ordenados;
@@ -96,7 +99,7 @@ export default async function Admin({
       estado: estado || undefined,
       q: consulta || undefined,
       orden: orden === "desc" ? undefined : orden,
-      modo: modo === "lista" ? undefined : modo,
+      modo: modo === "tablero" ? undefined : modo,
       ...cambios,
     };
     const siguiente = new URLSearchParams();
@@ -119,13 +122,13 @@ export default async function Admin({
           </h1>
           <div className="flex gap-2">
             <form action={importar}>
-              <button className="h-[41px] rounded-[9px] border border-[#dfe1ea] bg-white px-4 text-sm" type="submit">
+              <button className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-4 text-sm" type="submit">
                 Importar
               </button>
             </form>
             <Link
               href={href({ alta: "1" })}
-              className="inline-flex h-[41px] items-center rounded-[9px] bg-brand px-4 text-sm font-semibold text-white"
+              className="inline-flex h-10 items-center rounded-[9px] bg-brand px-4 text-sm font-semibold text-white"
             >
               + Nuevo ticket
             </Link>
@@ -136,7 +139,7 @@ export default async function Admin({
           <p className="mt-5 rounded-xl bg-[#fff5e7] px-4 py-3 text-sm text-[#864919]">{aviso}</p>
         ) : null}
 
-        <div className="mt-6 grid overflow-hidden rounded-[15px] border border-line sm:grid-cols-2 xl:grid-cols-4">
+        <div className="resumen-estados mt-5 grid grid-cols-2 gap-2 xl:grid-cols-4">
           {estados.map((item) => {
             const cuenta = clasificados.filter((ticket) => ticket.estado === item.id).length;
             const activo = estado === item.id;
@@ -145,21 +148,21 @@ export default async function Admin({
                 key={item.id}
                 href={href({ estado: activo ? undefined : item.id })}
                 aria-current={activo ? "page" : undefined}
-                className={activo ? "bg-[#f6f5ff] px-5 py-5 shadow-[inset_0_-3px_#5749dc]" : "px-5 py-5"}
+                data-estado={item.id} className="indicador"
               >
-                <span className="block text-[12.5px] text-[#646983]">{item.nombre}</span>
-                <span className="mt-1 block text-[25px] font-semibold tracking-[-0.8px]">{cuenta}</span>
+                <span className="text-sm font-semibold">{item.nombre}</span>
+                <span className="text-sm font-semibold tabular-nums">{cuenta}</span>
               </Link>
             );
           })}
         </div>
 
-        <form className="mt-5 flex flex-wrap items-center gap-2" method="get">
+        <form className="filtros mt-5 flex flex-wrap items-center gap-2" method="get">
           {vista !== "todos" ? <input type="hidden" name="vista" value={vista} /> : null}
           {responsable ? <input type="hidden" name="responsable" value={responsable} /> : null}
           {estado ? <input type="hidden" name="estado" value={estado} /> : null}
-          {modo !== "lista" ? <input type="hidden" name="modo" value={modo} /> : null}
-          <label className="flex h-[38px] min-w-[220px] flex-1 items-center rounded-[9px] border border-[#dfe1ea] px-3 text-sm text-[#82879c]">
+          {modo === "lista" ? <input type="hidden" name="modo" value={modo} /> : null}
+          <label className="flex h-10 min-w-[220px] flex-1 items-center rounded-[9px] border border-[#dfe1ea] px-3 text-sm text-[#82879c]">
             <span className="sr-only">Buscar</span>
             <input
               name="q"
@@ -168,7 +171,7 @@ export default async function Admin({
               className="w-full bg-transparent text-[#282942] outline-none"
             />
           </label>
-          <select name="categoria" defaultValue={categoria} className="h-[38px] rounded-[9px] border border-[#dfe1ea] bg-white px-3 text-sm">
+          <select name="categoria" defaultValue={categoria} className="h-10 rounded-[9px] border border-[#dfe1ea] bg-white px-3 text-sm">
             <option value="">Categoría</option>
             {categorias.map((item) => (
               <option key={item.id} value={item.id}>
@@ -176,35 +179,21 @@ export default async function Admin({
               </option>
             ))}
           </select>
-          <button className="h-[38px] rounded-[9px] border border-[#dfe1ea] px-3 text-sm" type="submit">
+          <button className="h-10 rounded-[9px] border border-[#dfe1ea] px-3 text-sm" type="submit">
             Filtrar
           </button>
           <Link href="/admin" className="px-2 text-sm text-mute">
             Limpiar
           </Link>
-          <span className="ml-auto flex rounded-[9px] bg-[#f3f4f9] p-1">
-            <Link
-              href={href({ modo: undefined })}
-              aria-current={modo === "lista" ? "page" : undefined}
-              className={modo === "lista" ? "rounded-md bg-white px-3 py-1 text-sm text-brand shadow-sm" : "px-3 py-1 text-sm text-[#797e97]"}
-            >
-              Lista
-            </Link>
-            <Link
-              href={href({ modo: "tablero" })}
-              aria-current={modo === "tablero" ? "page" : undefined}
-              className={modo === "tablero" ? "rounded-md bg-white px-3 py-1 text-sm text-brand shadow-sm" : "px-3 py-1 text-sm text-[#797e97]"}
-            >
-              Tablero
-            </Link>
-          </span>
+          {!soloLista && <SelectorVista lista={modo === "lista"} tableroHref={href({ modo: undefined })} listaHref={href({ modo: "lista" })} />}
         </form>
 
-        {modo === "tablero" ? (
-          <p className="mt-3 text-sm text-mute">
-            El tablero enseña solo los tickets ya clasificados. Los que no tienen categoría siguen en Sin clasificar.
-          </p>
-        ) : null}
+        {modo === "tablero" && pendientes > 0 && (
+          <Link className="pendientes" href={href({ vista: "sin-clasificar", modo: undefined })}>
+            <strong>{pendientes} sin clasificar</strong>
+            <span>Ver pendientes</span>
+          </Link>
+        )}
 
         {ordenados.length === 0 ? (
           <div className="mt-8 rounded-[13px] border border-line py-12 text-center">
@@ -214,11 +203,11 @@ export default async function Admin({
             </Link>
           </div>
         ) : modo === "tablero" ? (
-          <div className="mt-5">
+          <div className="mt-4">
             <Kanban tickets={ordenados} />
           </div>
         ) : (
-          <div className="mt-4 overflow-hidden rounded-[13px] border border-line">
+          <div className="mt-4 overflow-hidden rounded-[13px] border border-line bg-white">
             <div className="hidden h-11 grid-cols-[minmax(0,2.2fr)_1fr_1fr_1fr_auto] items-center gap-3 bg-[#f8f9fc] px-5 text-xs font-medium text-[#71778e] md:grid">
               <span>Asunto y remitente</span>
               <span>Categoría</span>
@@ -306,15 +295,15 @@ export default async function Admin({
             <p className="mt-2 text-sm text-mute">Se guarda el correo y después lo clasifica el mismo modelo.</p>
             <label className="mt-5 block text-xs font-semibold text-[#656a81]">
               Nombre
-              <input name="fromName" required className="mt-2 h-[41px] w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
+              <input name="fromName" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
             </label>
             <label className="mt-4 block text-xs font-semibold text-[#656a81]">
               Email
-              <input name="fromEmail" type="email" required className="mt-2 h-[41px] w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
+              <input name="fromEmail" type="email" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
             </label>
             <label className="mt-4 block text-xs font-semibold text-[#656a81]">
               Asunto
-              <input name="subject" required className="mt-2 h-[41px] w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
+              <input name="subject" required className="mt-2 h-10 w-full rounded-lg border border-[#dddfea] px-3 text-sm font-normal" />
             </label>
             <label className="mt-4 block text-xs font-semibold text-[#656a81]">
               Cuerpo
