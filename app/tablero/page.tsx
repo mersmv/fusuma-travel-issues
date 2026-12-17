@@ -57,7 +57,7 @@ export default async function Tablero({
                       <span className="mt-1 block text-sm text-mute">
                         {ticket.fromName} · {fechaLegible(ticket.receivedAt)}
                       </span>
-                      {convieneRevisar(ticket.confianza) ? (
+                      {convieneRevisar(ticket.confianza, ticket.revisada) ? (
                         <span className="mt-2 block text-sm text-[#b15b1b]">Confianza baja. Administración puede revisarlo.</span>
                       ) : null}
                     </Link>

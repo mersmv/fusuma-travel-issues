@@ -36,8 +36,8 @@ export const categoriaPorId = (id: string) => categorias.find((categoria) => cat
 export const categoriaPorNombre = (nombre: string) =>
   categorias.find((categoria) => categoria.nombre === nombre);
 
-export const convieneRevisar = (confianza: number | null) =>
-  confianza !== null && confianza <= confianzaBaja;
+export const convieneRevisar = (confianza: number | null, revisada = false) =>
+  !revisada && confianza !== null && confianza <= confianzaBaja;
 
 export const nombreEstado = (id: Estado) => estados.find((estado) => estado.id === id)?.nombre ?? id;
 

@@ -58,7 +58,7 @@ export const Marco = async ({
           id: "dudosos",
           nombre: "Por revisar",
           href: consulta("dudosos"),
-          cuenta: tickets.filter((ticket) => convieneRevisar(ticket.confianza)).length,
+          cuenta: tickets.filter((ticket) => convieneRevisar(ticket.confianza, ticket.revisada)).length,
         },
       ]
     : [
@@ -86,7 +86,7 @@ export const Marco = async ({
       >
         Menú
       </label>
-      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto border-r border-[#e6e5f4] bg-rail peer-checked:flex lg:flex">
+      <aside className="menu-principal fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto border-r border-[#e6e5f4] bg-rail peer-checked:flex lg:flex">
         <Link href={esAdmin ? "/admin" : "/tablero"} className="flex items-center gap-2 px-7 pt-16 lg:pt-6 pb-6 text-[25px] font-semibold tracking-[-1.2px]">
           <img src="/marca/nomadia.svg" alt="" className="h-8 w-8" />
           <span>Nomadia<span className="text-brand">.</span></span>

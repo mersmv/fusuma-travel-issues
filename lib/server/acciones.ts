@@ -117,13 +117,19 @@ export const mover = async (formData: FormData) => {
   redirect(`/tickets/${ticketId}`);
 };
 
-export const corregir = async (formData: FormData) => {
+export const corregir = async (_mensaje: string, formData: FormData) => {
   await exigirAdministracion();
   const ticketId = String(formData.get("ticketId") ?? "");
   const categoriaId = String(formData.get("categoriaId") ?? "");
-  await corregirCategoria(ticketId, categoriaId);
+  const anterior = String(formData.get("anterior") ?? "");
+  try {
+    const guardado = await corregirCategoria(ticketId, categoriaId, anterior);
+    if (!guardado) return "La categoría ha cambiado o ya está confirmada. Recarga el ticket.";
+  } catch {
+    return "No se pudo guardar la categoría. Vuelve a intentarlo.";
+  }
   refrescar(ticketId);
-  redirect(`/tickets/${ticketId}`);
+  return "";
 };
 
 export const alta = async (formData: FormData) => {

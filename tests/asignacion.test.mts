@@ -14,6 +14,8 @@ test("una confianza baja se puede revisar y no es un fallo del esquema", () => {
   assert.equal(convieneRevisar(0.42), true);
   assert.equal(convieneRevisar(0.7499), true);
   assert.equal(convieneRevisar(0.75), true);
+  assert.equal(convieneRevisar(0.75, true), false);
+  assert.equal(convieneRevisar(0.42, true), false);
   assert.equal(convieneRevisar(0.7501), false);
   assert.equal(convieneRevisar(0.9), false);
   assert.equal(convieneRevisar(null), false);

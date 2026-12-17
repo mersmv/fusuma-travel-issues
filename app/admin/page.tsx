@@ -41,7 +41,7 @@ const hora = (iso: string) =>
 
 const coincideVista = (ticket: Ticket, vista: string) => {
   if (vista === "sin-clasificar") return ticket.categoriaId === null;
-  if (vista === "dudosos") return convieneRevisar(ticket.confianza);
+  if (vista === "dudosos") return convieneRevisar(ticket.confianza, ticket.revisada);
   return true;
 };
 
@@ -199,7 +199,7 @@ export default async function Admin({
 
         {ordenados.length === 0 ? (
           <div className="mt-8 rounded-[13px] border border-line py-12 text-center">
-            <p>{sinClasificar && !consulta ? "Todos los tickets están clasificados." : "No hay tickets con estos filtros."}</p>
+            <p>{vista === "dudosos" && !consulta && !categoria && !responsable && !estado ? "No quedan tickets por revisar." : sinClasificar && !consulta ? "Todos los tickets están clasificados." : "No hay tickets con estos filtros."}</p>
             {(!sinClasificar || consulta) && <Link href={sinClasificar ? "/admin?vista=sin-clasificar" : "/admin"} className="mt-4 inline-flex h-10 items-center rounded-[9px] bg-brand px-4 text-sm text-white">
               Limpiar filtros
             </Link>}

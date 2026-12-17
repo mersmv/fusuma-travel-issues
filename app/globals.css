@@ -43,14 +43,14 @@ button:hover:not(:disabled), a.bg-brand:hover { filter: brightness(.9); }
   --color-mute: #505b75;
   --color-line: #cdd4e4;
 }
-.mesa aside { background: #202441; color: white; border: 0; }
-.mesa aside > a .text-brand { color: #a59aff; }
-.mesa aside nav a { color: #e6e9ff; margin-bottom: 3px; }
-.mesa aside nav a:hover { background: #363c64; }
-.mesa aside nav a[aria-current] { background: #5a4bd9; color: white; }
-.mesa aside nav a > span:last-child { color: #d3d8f3; font-variant-numeric: tabular-nums; }
-.mesa aside p, .mesa aside .text-mute { color: #bac3e0; }
-.mesa aside > div:last-child { background: #181c35; border-color: #3b4063; }
+.mesa aside.menu-principal { background: #202441; color: white; border: 0; }
+.mesa aside.menu-principal > a .text-brand { color: #a59aff; }
+.mesa aside.menu-principal nav a { color: #e6e9ff; margin-bottom: 3px; }
+.mesa aside.menu-principal nav a:hover { background: #363c64; }
+.mesa aside.menu-principal nav a[aria-current] { background: #5a4bd9; color: white; }
+.mesa aside.menu-principal nav a > span:last-child { color: #d3d8f3; font-variant-numeric: tabular-nums; }
+.mesa aside.menu-principal p, .mesa aside.menu-principal .text-mute { color: #bac3e0; }
+.mesa aside.menu-principal > div:last-child { background: #181c35; border-color: #3b4063; }
 .mesa header { background: white; color: #505b75; height: 60px; }
 .mesa header button { font-weight: 600; color: #4936b5; }
 .mesa header button:hover, .mesa header a:hover { text-decoration: underline; }

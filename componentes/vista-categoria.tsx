@@ -1,33 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { categorias, usuarioPorId } from "../lib/catalogo.ts";
+import { corregir } from "../lib/server/acciones.ts";
 
-export const VistaCategoria = ({ actual }: { actual: string }) => {
-  const [categoriaId, setCategoriaId] = useState(actual);
+type Props = { id: string; actual: string | null; revisada: boolean };
 
-  const categoria = categorias.find((item) => item.id === categoriaId) ?? categorias[0];
-  const responsable = usuarioPorId(categoria.responsableId);
+export function VistaCategoria({ id, actual, revisada }: Props) {
+  const [categoriaId, seleccionar] = useState(actual ?? "");
+  const [error, guardar, pendiente] = useActionState(corregir, "");
+  const categoria = categorias.find(item => item.id === categoriaId);
+  const responsable = categoria && usuarioPorId(categoria.responsableId);
+  const misma = actual === categoriaId;
+  const completada = revisada && misma;
+  const accion = !actual ? "Asignar categoría" : misma ? "Confirmar categoría" : "Corregir categoría";
 
   return (
-    <div>
-      <label className="block text-xs font-semibold text-[#656a81]" htmlFor="categoriaId">
-        Categoría actual
-        <select
-          id="categoriaId"
-          name="categoriaId"
-          value={categoriaId}
-          onChange={(evento) => setCategoriaId(evento.target.value)}
-          className="mt-2 h-[41px] w-full rounded-lg border border-[#dddfea] bg-white px-3 text-sm font-normal text-ink"
-        >
-          {categorias.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.nombre}
-            </option>
-          ))}
+    <form action={guardar} className="mt-8">
+      <input type="hidden" name="ticketId" value={id} />
+      <input type="hidden" name="anterior" value={actual ?? ""} />
+      <label className="block text-sm font-semibold" htmlFor="categoriaId">
+        Categoría
+        <select id="categoriaId" name="categoriaId" required value={categoriaId}
+          onChange={evento => seleccionar(evento.target.value)}
+          disabled={pendiente}
+          className="mt-2 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm font-normal text-ink">
+          {!actual && <option value="" disabled>Elige una categoría</option>}
+          {categorias.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
         </select>
       </label>
-      <p className="mt-3 text-sm text-[#4f536b]">Al guardar, el ticket pasa a {responsable?.nombre}.</p>
-    </div>
+      {responsable && !completada && (
+        <p className="mt-3 text-sm text-mute">
+          {misma ? "Seguirá asignado a " : "Se asignará a "}{responsable.nombre}.
+        </p>
+      )}
+      {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
+      <button disabled={!categoria || completada || pendiente}
+        className="mt-4 h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white disabled:opacity-60"
+        type="submit">
+        {pendiente ? "Guardando…" : completada ? "Categoría revisada" : accion}
+      </button>
+    </form>
   );
-};
+}

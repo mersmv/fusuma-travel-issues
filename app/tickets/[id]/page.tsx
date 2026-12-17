@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { Marco } from "../../../componentes/marco.tsx";
 import { VistaCategoria } from "../../../componentes/vista-categoria.tsx";
 import {
-  categorias,
   categoriaPorId,
   convieneRevisar,
   estados,
@@ -14,7 +13,7 @@ import {
   usuarioPorId,
 } from "../../../lib/catalogo.ts";
 import { confianzaLegible, fechaLegible } from "../../../lib/fecha.ts";
-import { clasificarTicket, corregir, mover } from "../../../lib/server/acciones.ts";
+import { clasificarTicket, mover } from "../../../lib/server/acciones.ts";
 import { sucesosDe, ticketPorId } from "../../../lib/server/mesa.ts";
 import { leerUsuario } from "../../../lib/server/sesion.ts";
 
@@ -33,10 +32,10 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
   const categoria = categoriaPorId(ticket.categoriaId ?? "");
   const sugerida = categoriaPorId(ticket.categoriaSugeridaId ?? "");
   const responsable = usuarioPorId(ticket.responsableId ?? "");
-  const dudoso = convieneRevisar(ticket.confianza);
+  const dudoso = convieneRevisar(ticket.confianza, ticket.revisada);
   const sucesos = await sucesosDe(ticket.id);
-  const vuelta = esAdmin ? "/admin" : "/tablero";
-  const activo = esAdmin ? (ticket.categoriaId === null ? "sin-clasificar" : "todos") : ticket.estado;
+  const vuelta = esAdmin ? (dudoso ? "/admin?vista=dudosos" : "/admin") : "/tablero";
+  const activo = esAdmin && dudoso ? "dudosos" : esAdmin ? (ticket.categoriaId === null ? "sin-clasificar" : "todos") : ticket.estado;
 
   return (
     <Marco usuario={usuario} activo={activo}>
@@ -84,6 +83,14 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
             </div>
           )}
 
+          {ticket.revisada && (
+            <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+              {sugerida && sugerida.id !== ticket.categoriaId ? "Categoría corregida." : "Categoría confirmada."}
+              {" "}Asignado a {responsable?.nombre}.
+              {esAdmin && <Link className="ml-2 underline" href="/admin?vista=dudosos">Volver a Por revisar</Link>}
+            </p>
+          )}
+
           {ticket.motivo || ticket.confianza !== null || sugerida ? (
             <div className="mt-5 rounded-[13px] bg-pale p-4">
               <p className="text-xs font-bold tracking-[0.8px] text-[#4e40c9] uppercase">Propuesta de la IA</p>
@@ -92,7 +99,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
                 <p className="mt-1 text-sm text-[#4f536b]">Confianza {confianzaLegible(ticket.confianza)}</p>
               ) : null}
               {dudoso ? (
-                <p className="mt-2 text-sm text-[#b15b1b]">Conviene revisarlo. La ficha sigue siendo válida.</p>
+                <p className="mt-2 text-sm text-[#b15b1b]">Pendiente de revisión.</p>
               ) : null}
               {ticket.motivo ? <p className="mt-3 text-sm leading-relaxed">{ticket.motivo}</p> : null}
               {sugerida && sugerida.id !== ticket.categoriaId ? (
@@ -137,13 +144,8 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
           </form>
 
           {esAdmin ? (
-            <form action={corregir} className="mt-8">
-              <input type="hidden" name="ticketId" value={ticket.id} />
-              <VistaCategoria actual={ticket.categoriaId ?? categorias[0].id} />
-              <button className="mt-4 h-10 rounded-[9px] border border-[#dfe1ea] px-4 text-sm font-semibold" type="submit">
-                Guardar categoría
-              </button>
-            </form>
+            <VistaCategoria key={ticket.id + ticket.categoriaId + ticket.revisada}
+              id={ticket.id} actual={ticket.categoriaId} revisada={ticket.revisada} />
           ) : null}
 
           {sucesos.length > 0 ? (

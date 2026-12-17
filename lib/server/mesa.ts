@@ -14,6 +14,7 @@ export type Ticket = {
   estado: Estado;
   categoriaId: string | null;
   categoriaSugeridaId: string | null;
+  revisada: boolean;
   confianza: number | null;
   motivo: string | null;
   responsableId: string | null;
@@ -32,7 +33,7 @@ export type Suceso = {
 
 const campos = `id,externalId:external_id,origen,receivedAt:received_at,
   fromName:from_name,fromEmail:from_email,subject,body,estado,categoriaId:categoria_id,
-  categoriaSugeridaId:categoria_sugerida_id,confianza,motivo,errorClasificacion:error_clasificacion,
+  categoriaSugeridaId:categoria_sugerida_id,revisada,confianza,motivo,errorClasificacion:error_clasificacion,
   equipo:categories!tickets_categoria_id_fkey(responsable_id)`;
 
 type FilaTicket = Omit<Ticket, "responsableId" | "responsableUuid"> & {
@@ -105,7 +106,7 @@ export async function guardarClasificacion(
   const categoria = resultado && categoriaPorNombre(resultado.categoria);
   const cambios = categoria && resultado ? {
     categoria_id: categoria.id, categoria_sugerida_id: categoria.id,
-    confianza: resultado.confianza, motivo: resultado.motivo, error_clasificacion: null,
+    revisada: false, confianza: resultado.confianza, motivo: resultado.motivo, error_clasificacion: null,
   } : { error_clasificacion: error ?? "Categoría desconocida" };
 
   if (!soloPendiente) return actualizar(id, cambios);
@@ -121,8 +122,15 @@ export async function cambiarEstado(id: string, estado: Estado, anterior: Estado
   return Boolean(data);
 }
 
-export async function corregirCategoria(id: string, categoriaId: string) {
-  if (categoriaPorId(categoriaId)) {
-    await actualizar(id, { categoria_id: categoriaId, error_clasificacion: null });
-  }
+export async function corregirCategoria(id: string, categoriaId: string, anterior: string) {
+  if (!categoriaPorId(categoriaId)) return false;
+  const db = await sesion();
+  const consulta = db.from("tickets")
+    .update({ categoria_id: categoriaId, revisada: true, error_clasificacion: null })
+    .eq("id", id);
+  if (anterior) consulta.eq("categoria_id", anterior);
+  else consulta.is("categoria_id", null);
+  if (anterior === categoriaId) consulta.eq("revisada", false);
+  const { data } = await consulta.select("id").maybeSingle().throwOnError();
+  return !!data;
 }
