@@ -18,6 +18,7 @@ import { borrarUsuario, iniciarSesion, leerUsuario } from "./sesion.ts";
 const refrescar = (ticketId?: string) => {
   revalidatePath("/tablero");
   revalidatePath("/admin");
+  revalidatePath("/admin/evaluacion");
   if (ticketId) revalidatePath(`/tickets/${ticketId}`);
 };
 

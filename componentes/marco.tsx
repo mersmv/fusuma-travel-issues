@@ -60,6 +60,7 @@ export const Marco = async ({
           href: consulta("dudosos"),
           cuenta: tickets.filter((ticket) => convieneRevisar(ticket.confianza, ticket.revisada)).length,
         },
+        { id: "evaluacion", nombre: "Evaluación de la IA", href: "/admin/evaluacion", cuenta: null },
       ]
     : [
         {
