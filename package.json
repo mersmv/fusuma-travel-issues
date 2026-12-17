@@ -8,14 +8,19 @@
     "leer": "node --experimental-strip-types scripts/leer-correos.mts",
     "typecheck": "tsc --noEmit",
     "clasificar": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/clasificar.mts",
+    "supabase:comprobar": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/comprobar-supabase.mts",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
     "prebuild": "node scripts/verificar-build.mjs"
   },
   "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "ai": "^7.1.10",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

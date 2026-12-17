@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("/marca/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+@theme inline {
+  --font-sans: "DM Sans", Arial, sans-serif;
+  --color-ink: #22243b;
+  --color-mute: #70768b;
+  --color-line: #e7e8f0;
+  --color-pale: #eeecff;
+  --color-rail: #f6f6fe;
+  --color-brand: #5749dc;
+  --color-paper: #ffffff;
+}
+
+body {
+  font-family: "DM Sans", Arial, sans-serif;
+  color: #22243b;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #7366ff;
+  outline-offset: 2px;
+}
